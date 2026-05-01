@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <style>
+    * {
+      margin: 0; padding: 0; box-sizing: border-box;
+      border-radius: 0 !important;
+      font-family: 'Courier New', 'Lucida Console', monospace;
+    }
+    body {
+      width: 320px;
+      background: #0d0d0d;
+      color: #ccc;
+      font-size: 11px;
+    }
+
+    /* ── Header ── */
+    #header {
+      background: #111;
+      border-bottom: 1px solid #1e1e1e;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .logo { font-size: 13px; font-weight: 900; letter-spacing: -0.5px; color: #fff; }
+    .logo .accent { color: #b4f710; }
+    .badge {
+      font-size: 9px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 1px; padding: 2px 6px; color: #000;
+      background: #b4f710;
+    }
+
+    /* ── States ── */
+    #state-loading, #state-error, #state-unsupported { padding: 20px 12px; }
+    #state-loading { color: #444; text-align: center; }
+    .spinner {
+      width: 14px; height: 14px;
+      border: 2px solid #222; border-top-color: #b4f710;
+      border-radius: 50% !important;
+      animation: spin 0.6s linear infinite;
+      margin: 0 auto 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #state-error { color: #f87171; border-left: 2px solid #f87171; }
+    #state-unsupported { color: #555; }
+
+    /* ── Preview ── */
+    #state-preview { padding: 10px 12px; display: none; }
+    .field-label {
+      font-size: 9px; color: #444; text-transform: uppercase;
+      letter-spacing: 1.5px; margin-bottom: 3px;
+    }
+    .field-value {
+      color: #ddd; font-size: 11px; line-height: 1.4;
+      border: 1px solid #1e1e1e; background: #111;
+      padding: 6px 8px; margin-bottom: 10px;
+      max-height: 56px; overflow: hidden;
+    }
+    .word-count { font-size: 9px; color: #333; margin-top: -8px; margin-bottom: 10px; }
+    .source-pill {
+      display: inline-block; font-size: 9px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 1px;
+      padding: 2px 6px; color: #000; background: #b4f710;
+      margin-bottom: 10px;
+    }
+
+    /* ── Save button ── */
+    #btn-save {
+      width: 100%; padding: 10px; background: #b4f710; color: #000;
+      font-family: inherit; font-size: 11px; font-weight: 900;
+      text-transform: uppercase; letter-spacing: 2px;
+      border: none; cursor: pointer;
+      transition: background 0.1s;
+    }
+    #btn-save:hover { background: #caff28; }
+    #btn-save:disabled { background: #333; color: #555; cursor: not-allowed; }
+
+    /* ── Success ── */
+    #state-saved {
+      padding: 20px 12px; text-align: center; display: none;
+    }
+    .checkmark { font-size: 28px; margin-bottom: 6px; }
+    #state-saved p { color: #b4f710; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+    #state-saved small { color: #333; font-size: 10px; }
+
+    /* ── Settings ── */
+    #settings-toggle {
+      width: 100%; text-align: center; font-size: 9px; color: #2a2a2a;
+      text-transform: uppercase; letter-spacing: 1px; padding: 6px;
+      background: none; border: none; border-top: 1px solid #1a1a1a;
+      cursor: pointer;
+    }
+    #settings-toggle:hover { color: #444; }
+    #settings-panel {
+      display: none; padding: 8px 12px; border-top: 1px solid #1a1a1a;
+      background: #0a0a0a;
+    }
+    #settings-panel input {
+      width: 100%; background: #111; border: 1px solid #2a2a2a;
+      color: #888; font-family: inherit; font-size: 10px;
+      padding: 5px 8px; outline: none;
+    }
+    #settings-panel input:focus { border-color: #b4f710; }
+    #settings-panel label { display: block; font-size: 9px; color: #333;
+      text-transform: uppercase; letter-spacing: 1px; margin-bottom: 3px; }
+  </style>
+</head>
+<body>
+
+  <div id="header">
+    <span class="logo">scroll<span class="accent">base</span></span>
+    <span class="badge" id="source-label">detecting…</span>
+  </div>
+
+  <!-- Loading -->
+  <div id="state-loading">
+    <div class="spinner"></div>
+    reading page…
+  </div>
+
+  <!-- Unsupported -->
+  <div id="state-unsupported" style="display:none">
+    nothing to clip here — try selecting text on the page first, or open an article / tweet.
+  </div>
+
+  <!-- Error -->
+  <div id="state-error" style="display:none">
+    <strong>error</strong><br>
+    <span id="error-msg"></span>
+  </div>
+
+  <!-- Preview -->
+  <div id="state-preview">
+    <div class="field-label">Title</div>
+    <div class="field-value" id="preview-title"></div>
+
+    <div class="field-label">Preview</div>
+    <div class="field-value" id="preview-body"></div>
+    <div class="word-count" id="word-count"></div>
+
+    <button id="btn-save">▶ save to scrollbase</button>
+  </div>
+
+  <!-- Saved -->
+  <div id="state-saved">
+    <div class="checkmark">▪</div>
+    <p>saved</p>
+    <small id="saved-words"></small>
+  </div>
+
+  <!-- Settings toggle -->
+  <button id="settings-toggle">⚙ settings</button>
+  <div id="settings-panel">
+    <label>Scrollbase API URL</label>
+    <input type="text" id="api-url" placeholder="http://localhost:3000" />
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
