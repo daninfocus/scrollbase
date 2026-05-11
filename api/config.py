@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from functools import lru_cache
 from pydantic_settings import BaseSettings
 
@@ -8,10 +10,12 @@ class Settings(BaseSettings):
 
     # API keys
     anthropic_api_key: str = ""
+    api_key: str = ""  # X-API-Key header — blank = auth disabled
 
     # Storage
     data_dir: str = "/data"
     instagram_cookies: str | None = None
+    tiktok_cookies: str | None = None  # path to Netscape cookies.txt for TikTok
 
     # ── Whisper (transcription) ────────────────────────────────────────────────
     # WHISPER_MODEL: tiny | base | small | medium | large-v3 | auto
@@ -42,7 +46,19 @@ class Settings(BaseSettings):
     twitter_username: str = ""
     twitter_password: str = ""
 
+    # CORS — comma-separated list of allowed origins, or "*" to allow all.
+    # Default is "*" which is fine for self-hosted deployments behind a local network.
+    # Example: ALLOWED_ORIGINS=https://scrollbase.example.com
+    allowed_origins: str = "*"
+
     model_config = {"env_file": ".env"}
+
+    def validate(self) -> None:
+        if not self.anthropic_api_key:
+            raise RuntimeError(
+                "ANTHROPIC_API_KEY is not set. "
+                "Add it to your .env file or environment before starting Scrollbase."
+            )
 
 
 @lru_cache

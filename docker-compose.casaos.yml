@@ -1,0 +1,120 @@
+name: scrollbase
+
+# Shared environment for api + worker — edit values via the CasaOS UI
+x-api-env: &api-env
+  DATABASE_URL: postgresql://scrollbase:scrollbase@db:5432/scrollbase
+  DATA_DIR: /data
+  # ── Required ───────────────────────────────────────────────────────────────
+  ANTHROPIC_API_KEY: ""
+  # ── Auth (leave blank to disable) ─────────────────────────────────────────
+  API_KEY: ""
+  # ── Whisper ───────────────────────────────────────────────────────────────
+  WHISPER_MODEL: auto          # tiny | base | small | medium | large-v3 | auto
+  WHISPER_DEVICE: auto         # auto | cpu | cuda
+  WHISPER_COMPUTE_TYPE: auto   # auto | int8 | float16 | float32
+  # ── Embeddings ────────────────────────────────────────────────────────────
+  EMBED_MODEL: all-MiniLM-L6-v2
+  EMBED_DIM: "384"
+  # ── Optional cookies ──────────────────────────────────────────────────────
+  INSTAGRAM_COOKIES: ""        # path inside container to Netscape cookies.txt
+  TIKTOK_COOKIES: ""
+  TWITTER_COOKIES: ""
+
+services:
+  api:
+    image: ghcr.io/daninfocus/scrollbase-api:latest
+    ports:
+      - "3000:3000"
+    environment:
+      <<: *api-env
+    volumes:
+      - /DATA/AppData/scrollbase/data:/data
+      - /DATA/AppData/scrollbase/models:/root/.cache/huggingface
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker:
+    image: ghcr.io/daninfocus/scrollbase-api:latest
+    command: python worker.py
+    environment:
+      <<: *api-env
+    volumes:
+      - /DATA/AppData/scrollbase/data:/data
+      - /DATA/AppData/scrollbase/models:/root/.cache/huggingface
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    image: ghcr.io/daninfocus/scrollbase-web:latest
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  bot:
+    image: ghcr.io/daninfocus/scrollbase-bot:latest
+    environment:
+      API_URL: http://api:3000
+      API_KEY: ""
+      TELEGRAM_BOT_TOKEN: ""   # leave blank to disable the bot
+      ALLOWED_USER_IDS: ""
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: scrollbase
+      POSTGRES_PASSWORD: scrollbase
+      POSTGRES_DB: scrollbase
+    volumes:
+      - /DATA/AppData/scrollbase/db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scrollbase"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+x-casaos:
+  architectures:
+    - amd64
+  main: web
+  store_app_id: scrollbase
+  title:
+    en_us: Scrollbase
+  tagline:
+    en_us: Turn saved videos and articles into a searchable AI knowledge base
+  description:
+    en_us: >-
+      Scrollbase is a self-hosted personal knowledge base for short-form videos,
+      articles, and social threads. Save anything — Instagram reels, TikToks,
+      YouTube videos, Twitter/X threads, Reddit posts, or web articles — and
+      Scrollbase will transcribe, OCR-scan, and categorise it automatically.
+      Then search your entire library semantically or ask natural-language
+      questions answered by Claude with citations. Includes a Telegram bot and
+      Chrome extension for one-click saving.
+  developer: daninfocus
+  author: daninfocus
+  category: Productivity
+  icon: https://raw.githubusercontent.com/daninfocus/scrollbase/main/docs/icon.png
+  screenshot_link:
+    - https://raw.githubusercontent.com/daninfocus/scrollbase/main/docs/screenshot.png
+  port_map: "8080"
+  scheme: http
+  index: /
+  tips:
+    before_install:
+      en_us: >-
+        Set ANTHROPIC_API_KEY to your Claude API key — this is the only required
+        setting. Set API_KEY to protect your instance with a password. The
+        Telegram bot only starts when TELEGRAM_BOT_TOKEN is provided; leave it
+        blank to disable it. On first start the worker downloads Whisper and
+        embedding models (~1 GB); allow a few minutes before the first video
+        completes.

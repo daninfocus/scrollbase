@@ -1,12 +1,16 @@
+﻿import base64
 import json
 import logging
 import re
+from pathlib import Path
 from urllib.parse import urlparse
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
 
-from models import BatchIngestRequest, BatchIngestResponse, DirectIngestRequest, IngestRequest, IngestResponse
+from config import settings
+from models import BatchIngestRequest, BatchIngestResponse, ContentIngestRequest, DirectIngestRequest, IngestRequest, IngestResponse
+from rate_limit import limiter
 from services.url_router import detect_source_type, fetch_url_preview
 
 logger = logging.getLogger(__name__)
@@ -41,18 +45,23 @@ async def _queue_url(url: str, pool, source_type: str = "reel", initial_meta: di
             """,
             url, source_type, json.dumps(initial_meta or {}),
         )
-        active = await conn.fetchval(
+        # Single atomic statement: return existing active job or insert a new one.
+        # Prevents duplicate jobs from concurrent requests for the same URL.
+        return await conn.fetchval(
             """
-            SELECT id FROM jobs
-            WHERE reel_id = $1 AND status IN ('pending', 'processing')
-            ORDER BY created_at DESC LIMIT 1
+            WITH existing AS (
+                SELECT id FROM jobs
+                WHERE reel_id = $1 AND status IN ('pending', 'processing')
+                ORDER BY created_at DESC LIMIT 1
+            ),
+            inserted AS (
+                INSERT INTO jobs (reel_id)
+                SELECT $1 WHERE NOT EXISTS (SELECT 1 FROM existing)
+                RETURNING id
+            )
+            SELECT COALESCE((SELECT id FROM existing), (SELECT id FROM inserted))
             """,
             reel_id,
-        )
-        if active:
-            return active
-        return await conn.fetchval(
-            "INSERT INTO jobs (reel_id) VALUES ($1) RETURNING id", reel_id
         )
 
 
@@ -63,7 +72,8 @@ async def detect(url: str):
 
 
 @router.post("/ingest", response_model=IngestResponse, status_code=202)
-async def ingest(body: IngestRequest, request: Request):
+@limiter.limit("30/minute")
+async def ingest(request: Request, body: IngestRequest):
     _validate_url(body.url)
     url = _normalize_url(body.url)
     source_type = detect_source_type(url)
@@ -76,7 +86,8 @@ async def ingest(body: IngestRequest, request: Request):
 
 
 @router.post("/ingest/direct", response_model=IngestResponse, status_code=202)
-async def ingest_direct(body: DirectIngestRequest, request: Request):
+@limiter.limit("30/minute")
+async def ingest_direct(request: Request, body: DirectIngestRequest):
     """Accept pre-extracted content from the browser extension — skips the scraper."""
     if not body.body_text.strip():
         raise HTTPException(422, "body_text is required")
@@ -107,8 +118,59 @@ async def ingest_direct(body: DirectIngestRequest, request: Request):
     return IngestResponse(job_id=job_id)
 
 
+@router.post("/ingest/content", response_model=IngestResponse, status_code=202)
+@limiter.limit("30/minute")
+async def ingest_content(request: Request, body: ContentIngestRequest):
+    """Accept pre-extracted content from the browser extension, with optional audio."""
+    _validate_url(body.url)
+    pool = request.app.state.db
+
+    async with pool.acquire() as conn:
+        reel_id = await conn.fetchval(
+            """
+            INSERT INTO reels (url, source_type, metadata)
+            VALUES ($1, $2, $3::jsonb)
+            ON CONFLICT (url) DO UPDATE SET
+                source_type = EXCLUDED.source_type,
+                metadata    = EXCLUDED.metadata,
+                processed_at = NULL
+            RETURNING id
+            """,
+            body.url,
+            body.source_type,
+            json.dumps({
+                "content_ingest": True,
+                "body_text": body.body_text or "",
+                "title": body.title,
+                "author": body.author,
+                "thumbnail_url": body.thumbnail_url,
+                **body.metadata,
+            }),
+        )
+
+    if body.audio_base64:
+        try:
+            audio_bytes = base64.b64decode(body.audio_base64)
+            output_dir = Path(settings.data_dir) / "videos" / str(reel_id)
+            output_dir.mkdir(parents=True, exist_ok=True)
+            audio_path = output_dir / f"audio.{body.audio_format}"
+            audio_path.write_bytes(audio_bytes)
+            logger.info("Saved %d bytes audio for reel %s", len(audio_bytes), reel_id)
+        except Exception as exc:
+            logger.error("Failed to save audio for reel %s: %s", reel_id, exc)
+
+    async with pool.acquire() as conn:
+        job_id = await conn.fetchval(
+            "INSERT INTO jobs (reel_id) VALUES ($1) RETURNING id", reel_id
+        )
+
+    logger.info("Content ingest queued: %s (%s)", body.url, body.source_type)
+    return IngestResponse(job_id=job_id)
+
+
 @router.post("/ingest/batch", response_model=BatchIngestResponse, status_code=202)
-async def batch_ingest(body: BatchIngestRequest, request: Request):
+@limiter.limit("10/minute")
+async def batch_ingest(request: Request, body: BatchIngestRequest):
     pool = request.app.state.db
     job_ids: list[UUID] = []
     skipped = 0

@@ -20,6 +20,7 @@ async def ingest(url: str, reel_id: str) -> dict:
     # ── 1. Fetch HTML ─────────────────────────────────────────────────────────
     async with httpx.AsyncClient(timeout=15, follow_redirects=True) as client:
         resp = await client.get(url, headers=_HEADERS)
+    resp.raise_for_status()
     html = resp.text
 
     # ── 2. Extract content via trafilatura ────────────────────────────────────

@@ -15,7 +15,13 @@ import type { KnowledgePage, KnowledgePageSummary } from '../types'
 
 // ── Generate dialog ──────────────────────────────────────────────────────────
 
-function GenerateDialog({ onClose }: { onClose: () => void }) {
+function GenerateDialog({
+  onClose,
+  onGenerated,
+}: {
+  onClose: () => void
+  onGenerated: (page: KnowledgePageSummary) => void
+}) {
   const [topic, setTopic] = useState('')
   const [category, setCategory] = useState<number | undefined>()
   const [pollingId, setPollingId] = useState<string | null>(null)
@@ -36,46 +42,52 @@ function GenerateDialog({ onClose }: { onClose: () => void }) {
     },
   })
 
-  // Close and refresh when done
   useEffect(() => {
-    if (statusData?.status === 'done') {
+    if (statusData?.status === 'done' && statusData.page_id) {
       queryClient.invalidateQueries({ queryKey: ['knowledge-pages'] })
-      onClose()
+      onGenerated({
+        id: statusData.page_id,
+        topic: topic.trim(),
+        category_id: category ?? null,
+        generated_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        reel_count: 0,
+      })
     }
-  }, [statusData?.status, queryClient, onClose])
+  }, [statusData?.status, statusData?.page_id, queryClient, onGenerated, topic, category])
 
   const isRunning = isPending || (!!pollingId && statusData?.status !== 'failed')
   const isFailed = statusData?.status === 'failed'
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-md p-6">
+      <div className="bg-bg-card border border-border rounded-2xl w-full max-w-md p-6">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="font-semibold text-white">Generate knowledge page</h3>
-          <button onClick={onClose} className="text-gray-500 hover:text-white">
+          <h3 className="font-medium text-ink">Generate knowledge page</h3>
+          <button onClick={onClose} className="text-ink-subtle hover:text-ink transition-colors">
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="space-y-4">
           <div>
-            <label className="block text-xs text-gray-400 mb-1">Topic</label>
+            <label className="block text-xs text-ink-subtle mb-1">Topic</label>
             <input
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
               placeholder="e.g. Sharpening techniques, Zone 2 training"
               disabled={isRunning}
-              className="w-full bg-gray-800 border border-gray-700 focus:border-purple-500 rounded-lg px-3 py-2 text-sm text-gray-100 placeholder-gray-500 outline-none transition-colors disabled:opacity-50"
+              className="w-full bg-bg-dark border border-border focus:border-orange/60 rounded-lg px-3 py-2 text-sm text-ink placeholder-ink-subtle outline-none transition-colors disabled:opacity-50"
             />
           </div>
 
           <div>
-            <label className="block text-xs text-gray-400 mb-1">Category (optional)</label>
+            <label className="block text-xs text-ink-subtle mb-1">Category (optional)</label>
             <select
               value={category ?? ''}
               onChange={(e) => setCategory(e.target.value ? +e.target.value : undefined)}
               disabled={isRunning}
-              className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-300 outline-none w-full disabled:opacity-50"
+              className="bg-bg-dark border border-border rounded-lg px-3 py-2 text-sm text-ink-muted outline-none w-full disabled:opacity-50"
             >
               <option value="">All categories</option>
               {Object.entries(CATEGORY_MAP).map(([id, cat]) => (
@@ -85,7 +97,7 @@ function GenerateDialog({ onClose }: { onClose: () => void }) {
           </div>
 
           {isRunning && !isFailed && (
-            <p className="text-xs text-purple-400 animate-pulse">
+            <p className="text-xs text-orange animate-pulse">
               Generating… this may take 30–60 seconds
             </p>
           )}
@@ -99,14 +111,14 @@ function GenerateDialog({ onClose }: { onClose: () => void }) {
           <div className="flex gap-3 pt-2">
             <button
               onClick={onClose}
-              className="flex-1 bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm py-2 rounded-lg transition-colors"
+              className="flex-1 bg-bg-dark hover:bg-white/5 text-ink-muted text-sm py-2 rounded-lg border border-border transition-colors"
             >
               Cancel
             </button>
             <button
               onClick={() => { setPollingId(null); mutate() }}
               disabled={!topic.trim() || isRunning}
-              className="flex-1 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-sm py-2 rounded-lg transition-colors"
+              className="flex-1 bg-orange hover:bg-orange-light disabled:opacity-50 text-white text-sm py-2 rounded-lg transition-colors"
             >
               {isRunning ? 'Generating…' : isFailed ? 'Retry' : 'Generate'}
             </button>
@@ -136,22 +148,22 @@ function PageView({ summary, onClose }: { summary: KnowledgePageSummary; onClose
   })
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-gray-950 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex flex-col bg-bg overflow-y-auto">
       {/* Header */}
-      <div className="sticky top-0 bg-gray-950/90 backdrop-blur border-b border-gray-800 px-4 sm:px-6 py-4 flex items-center gap-4">
-        <button onClick={onClose} className="text-gray-400 hover:text-white transition-colors">
+      <div className="sticky top-0 bg-bg/90 backdrop-blur-nav border-b border-border px-4 sm:px-6 py-4 flex items-center gap-4">
+        <button onClick={onClose} className="text-ink-subtle hover:text-ink transition-colors">
           <X className="w-5 h-5" />
         </button>
         <div className="flex-1 min-w-0">
-          <h2 className="font-semibold text-white truncate">{summary.topic}</h2>
-          <p className="text-xs text-gray-500">
+          <h2 className="font-medium text-ink truncate">{summary.topic}</h2>
+          <p className="text-xs text-ink-subtle">
             {summary.reel_count} source{summary.reel_count !== 1 ? 's' : ''} ·{' '}
             {new Date(summary.updated_at).toLocaleDateString()}
           </p>
         </div>
         <button
           onClick={() => { if (confirm('Delete this knowledge page?')) doDelete() }}
-          className="text-gray-500 hover:text-red-400 transition-colors"
+          className="text-ink-subtle hover:text-red-400 transition-colors"
           title="Delete page"
         >
           <Trash2 className="w-4 h-4" />
@@ -163,7 +175,7 @@ function PageView({ summary, onClose }: { summary: KnowledgePageSummary; onClose
         {isLoading ? (
           <div className="space-y-3 animate-pulse">
             {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="h-4 bg-gray-800 rounded" style={{ width: `${60 + (i * 13) % 40}%` }} />
+              <div key={i} className="h-4 bg-bg-card rounded" style={{ width: `${60 + (i * 13) % 40}%` }} />
             ))}
           </div>
         ) : page ? (
@@ -173,7 +185,7 @@ function PageView({ summary, onClose }: { summary: KnowledgePageSummary; onClose
             </ReactMarkdown>
           </div>
         ) : (
-          <p className="text-gray-500">Failed to load page.</p>
+          <p className="text-ink-subtle">Failed to load page.</p>
         )}
       </div>
     </div>
@@ -196,12 +208,12 @@ export function Knowledge() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h2 className="text-2xl font-bold text-white mb-1">Knowledge base</h2>
-          <p className="text-gray-400 text-sm">AI-generated summaries synthesised from your saved content.</p>
+          <h2 className="font-display text-2xl font-light text-ink mb-1">Knowledge base</h2>
+          <p className="text-ink-subtle text-sm">AI-generated summaries synthesised from your saved content.</p>
         </div>
         <button
           onClick={() => setShowGenerate(true)}
-          className="flex items-center gap-2 bg-purple-600 hover:bg-purple-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+          className="flex items-center gap-2 bg-orange hover:bg-orange-light text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
         >
           <Plus className="w-4 h-4" />
           Generate page
@@ -211,22 +223,22 @@ export function Knowledge() {
       {isLoading ? (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="bg-gray-900 rounded-xl p-5 border border-gray-800 animate-pulse">
-              <div className="h-5 bg-gray-800 rounded w-2/3 mb-3" />
-              <div className="h-3 bg-gray-800 rounded w-1/3" />
+            <div key={i} className="bg-bg-card rounded-xl p-5 border border-border animate-pulse">
+              <div className="h-5 bg-bg-dark rounded w-2/3 mb-3" />
+              <div className="h-3 bg-bg-dark rounded w-1/3" />
             </div>
           ))}
         </div>
       ) : pages.length === 0 ? (
         <div className="text-center py-24">
-          <BookOpen className="w-12 h-12 text-gray-700 mx-auto mb-4" />
-          <p className="text-gray-500 text-lg mb-2">No knowledge pages yet</p>
-          <p className="text-gray-600 text-sm mb-4">
+          <BookOpen className="w-12 h-12 text-ink-faint mx-auto mb-4" />
+          <p className="text-ink-subtle text-lg mb-2">No knowledge pages yet</p>
+          <p className="text-ink-subtle/60 text-sm mb-4">
             Generate a page to synthesise what you've learned on a topic.
           </p>
           <button
             onClick={() => setShowGenerate(true)}
-            className="text-purple-400 hover:text-purple-300 text-sm underline"
+            className="text-orange hover:text-orange-light text-sm underline transition-colors"
           >
             Generate your first page →
           </button>
@@ -239,12 +251,12 @@ export function Knowledge() {
               <button
                 key={page.id}
                 onClick={() => setViewing(page)}
-                className="text-left bg-gray-900 hover:bg-gray-800 border border-gray-800 hover:border-gray-700 rounded-xl p-5 transition-colors group"
+                className="text-left bg-bg-card hover:bg-white/5 border border-border hover:border-border-md rounded-xl p-5 transition-colors group"
               >
-                <h3 className="font-semibold text-white mb-2 line-clamp-2 group-hover:text-purple-300 transition-colors">
+                <h3 className="font-medium text-ink mb-2 line-clamp-2 group-hover:text-orange transition-colors">
                   {page.topic}
                 </h3>
-                <div className="flex items-center gap-2 flex-wrap text-xs text-gray-500">
+                <div className="flex items-center gap-2 flex-wrap text-xs text-ink-subtle">
                   {cat && (
                     <span
                       className="px-2 py-0.5 rounded-full text-white font-medium"
@@ -263,7 +275,12 @@ export function Knowledge() {
         </div>
       )}
 
-      {showGenerate && <GenerateDialog onClose={() => setShowGenerate(false)} />}
+      {showGenerate && (
+        <GenerateDialog
+          onClose={() => setShowGenerate(false)}
+          onGenerated={(page) => { setShowGenerate(false); setViewing(page) }}
+        />
+      )}
       {viewing && <PageView summary={viewing} onClose={() => setViewing(null)} />}
     </div>
   )

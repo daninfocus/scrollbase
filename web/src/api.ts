@@ -1,9 +1,22 @@
 import type { AskResult, Job, KnowledgePage, KnowledgePageSummary, Reel } from './types'
+import { getApiKey } from './auth'
 
 const BASE = '/api'
 
+function apiHeaders(extra?: HeadersInit): HeadersInit {
+  const key = getApiKey()
+  return key ? { 'X-API-Key': key, ...extra } : { ...extra }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, init)
+  const res = await fetch(`${BASE}${path}`, {
+    ...init,
+    headers: apiHeaders(init?.headers as HeadersInit | undefined),
+  })
+  if (res.status === 401) {
+    window.dispatchEvent(new CustomEvent('scrollbase:unauthorized'))
+    throw new Error('Unauthorized')
+  }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
     throw new Error(body.detail ?? `HTTP ${res.status}`)
@@ -19,7 +32,11 @@ export async function fetchReels(
 ): Promise<{ reels: Reel[]; total: number }> {
   let url = `${BASE}/reels?skip=${skip}&limit=${limit}`
   if (sourceType) url += `&source_type=${encodeURIComponent(sourceType)}`
-  const res = await fetch(url)
+  const res = await fetch(url, { headers: apiHeaders() })
+  if (res.status === 401) {
+    window.dispatchEvent(new CustomEvent('scrollbase:unauthorized'))
+    throw new Error('Unauthorized')
+  }
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   const total = parseInt(res.headers.get('X-Total-Count') ?? '0', 10)
   const reels: Reel[] = await res.json()
@@ -78,8 +95,14 @@ export function deleteReel(id: string): Promise<void> {
   return request(`/reels/${id}`, { method: 'DELETE' })
 }
 
-export function thumbnailUrl(id: string): string {
-  return `${BASE}/reels/${id}/thumbnail`
+export async function fetchThumbnailBlob(id: string): Promise<string | null> {
+  try {
+    const res = await fetch(`${BASE}/reels/${id}/thumbnail`, { headers: apiHeaders() })
+    if (!res.ok) return null
+    return URL.createObjectURL(await res.blob())
+  } catch {
+    return null
+  }
 }
 
 export function updateReel(id: string, body: { notes?: string; url?: string }): Promise<import('./types').Reel> {

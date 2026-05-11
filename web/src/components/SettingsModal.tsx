@@ -14,7 +14,7 @@ function formatDate(iso: string | null) {
 function StatusBadge({ status }: { status: Status | null }) {
   if (!status) return null
   return status.exists ? (
-    <span className="flex items-center gap-1 text-xs text-mercury-blue">
+    <span className="flex items-center gap-1 text-xs text-orange">
       <CheckCircle2 className="w-3 h-3" />
       active{status.updated_at ? ` · ${formatDate(status.updated_at)}` : ''}
     </span>
@@ -94,14 +94,14 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
     <div className="fixed inset-0 z-40 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60" onClick={onClose} />
 
-      <div className="relative bg-midnight-slate border border-lead/20 rounded w-full max-w-md">
+      <div className="relative bg-bg-card border border-border rounded w-full max-w-md">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-lead/15 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <div>
-            <h2 className="text-sm font-medium text-starlight">Settings</h2>
-            <p className="text-xs text-lead mt-0.5">Credentials &amp; configuration</p>
+            <h2 className="text-sm font-medium text-ink">Settings</h2>
+            <p className="text-xs text-ink-subtle mt-0.5">Credentials &amp; configuration</p>
           </div>
-          <button onClick={onClose} className="text-lead hover:text-starlight transition-colors">
+          <button onClick={onClose} className="text-ink-subtle hover:text-ink transition-colors">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -110,13 +110,13 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
           {/* ── Instagram ── */}
           <section>
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-[11px] font-medium text-lead uppercase tracking-wider">Instagram cookies</h3>
+              <h3 className="text-[11px] font-medium text-ink-subtle uppercase tracking-wider">Instagram cookies</h3>
               <StatusBadge status={igStatus} />
             </div>
 
-            <p className="text-xs text-lead mb-3 leading-relaxed">
+            <p className="text-xs text-ink-subtle mb-3 leading-relaxed">
               Required for Instagram reels. Export using the{' '}
-              <span className="text-silver">Get cookies.txt LOCALLY</span>{' '}
+              <span className="text-ink-muted">Get cookies.txt LOCALLY</span>{' '}
               browser extension, then drop the file below.
             </p>
 
@@ -127,17 +127,17 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               onClick={() => inputRef.current?.click()}
               className={`border border-dashed rounded p-5 text-center cursor-pointer transition-colors ${
                 dragging
-                  ? 'border-mercury-blue bg-mercury-blue/5'
-                  : 'border-lead/30 hover:border-lead/60'
+                  ? 'border-orange bg-orange-dim'
+                  : 'border-border-md hover:border-border-lg'
               }`}
             >
-              <Upload className="w-5 h-5 text-lead mx-auto mb-2" />
+              <Upload className="w-5 h-5 text-ink-subtle mx-auto mb-2" />
               {uploading
-                ? <p className="text-xs text-silver">Uploading…</p>
+                ? <p className="text-xs text-ink-muted">Uploading…</p>
                 : uploadDone
-                ? <p className="text-xs text-mercury-blue">cookies.txt saved ✓</p>
-                : <p className="text-xs text-lead">
-                    drop <span className="text-silver">cookies.txt</span> or click to browse
+                ? <p className="text-xs text-orange">cookies.txt saved ✓</p>
+                : <p className="text-xs text-ink-subtle">
+                    drop <span className="text-ink-muted">cookies.txt</span> or click to browse
                   </p>
               }
             </div>
@@ -146,20 +146,20 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
             {uploadError && <p className="mt-2 text-xs text-red-400">{uploadError}</p>}
           </section>
 
-          <div className="border-t border-lead/15" />
+          <div className="border-t border-border" />
 
           {/* ── Twitter / X ── */}
           <section>
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-[11px] font-medium text-lead uppercase tracking-wider">Twitter / X cookies</h3>
+              <h3 className="text-[11px] font-medium text-ink-subtle uppercase tracking-wider">Twitter / X cookies</h3>
               <StatusBadge status={twStatus} />
             </div>
 
-            <p className="text-xs text-lead mb-3 leading-relaxed">
+            <p className="text-xs text-ink-subtle mb-3 leading-relaxed">
               Required for full thread scraping. Open Twitter in DevTools →{' '}
-              <span className="text-silver">Application → Cookies</span> and copy{' '}
-              <span className="text-silver">auth_token</span> and{' '}
-              <span className="text-silver">ct0</span> values.
+              <span className="text-ink-muted">Application → Cookies</span> and copy{' '}
+              <span className="text-ink-muted">auth_token</span> and{' '}
+              <span className="text-ink-muted">ct0</span> values.
             </p>
 
             <textarea
@@ -167,16 +167,16 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               onChange={(e) => setTwValue(e.target.value)}
               placeholder="auth_token=abc123; ct0=xyz789"
               rows={3}
-              className="w-full bg-graphite border border-lead/20 focus:border-mercury-blue/50 rounded outline-none text-xs text-silver placeholder-lead px-3 py-2 resize-none transition-colors font-mono"
+              className="w-full bg-bg-dark border border-border focus:border-orange/50 rounded outline-none text-xs text-ink-muted placeholder-ink-subtle px-3 py-2 resize-none transition-colors font-mono"
             />
 
             {twError && <p className="mt-1 text-xs text-red-400">{twError}</p>}
-            {twDone && <p className="mt-1 text-xs text-mercury-blue">Twitter cookies saved ✓</p>}
+            {twDone && <p className="mt-1 text-xs text-orange">Twitter cookies saved ✓</p>}
 
             <button
               onClick={handleSaveTwitter}
               disabled={!twValue.trim() || twSaving}
-              className="mt-3 w-full bg-mercury-blue hover:bg-[#6175f0] text-white text-sm font-medium py-2.5 rounded-pill disabled:opacity-30 transition-colors"
+              className="mt-3 w-full bg-orange hover:bg-orange-light text-white text-sm font-medium py-2.5 rounded-pill disabled:opacity-30 transition-colors"
             >
               {twSaving ? 'Saving…' : 'Save cookies'}
             </button>

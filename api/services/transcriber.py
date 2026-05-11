@@ -75,5 +75,18 @@ def _run_transcription(audio_path: Path) -> str:
 
 async def transcribe(video_path: Path) -> str:
     audio_path = await extract_audio(video_path)
+    try:
+        loop = asyncio.get_event_loop()
+        return await loop.run_in_executor(None, _run_transcription, audio_path)
+    finally:
+        audio_path.unlink(missing_ok=True)
+
+
+async def transcribe_audio(audio_path: Path) -> str:
+    """Transcribe a pre-existing audio file (e.g. captured by the browser extension)."""
     loop = asyncio.get_event_loop()
-    return await loop.run_in_executor(None, _run_transcription, audio_path)
+    try:
+        return await loop.run_in_executor(None, _run_transcription, audio_path)
+    except Exception as exc:
+        logger.error("Audio transcription failed for %s: %s", audio_path, exc)
+        return ""

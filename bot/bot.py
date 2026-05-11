@@ -27,8 +27,9 @@ logging.basicConfig(
 )
 log = logging.getLogger("scrollbase.bot")
 
-TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
+TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 API_URL = os.environ.get("API_URL", "http://api:3000")
+API_KEY = os.environ.get("API_KEY", "")
 _ALLOWED_RAW = os.environ.get("ALLOWED_USER_IDS", "")
 ALLOWED_IDS: set[int] = (
     {int(x.strip()) for x in _ALLOWED_RAW.split(",") if x.strip()}
@@ -87,7 +88,8 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
     status_msg = await update.message.reply_text("⏳ Queuing…")
 
-    async with httpx.AsyncClient(base_url=API_URL, timeout=30) as client:
+    _headers = {"X-API-Key": API_KEY} if API_KEY else {}
+    async with httpx.AsyncClient(base_url=API_URL, timeout=30, headers=_headers) as client:
         try:
             resp = await client.post("/ingest", json={"url": url})
             resp.raise_for_status()
@@ -139,6 +141,9 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
 
 def main() -> None:
+    if not TOKEN:
+        log.info("TELEGRAM_BOT_TOKEN not set — bot disabled")
+        return
     app = Application.builder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", cmd_start))
     app.add_handler(CommandHandler("help", cmd_help))

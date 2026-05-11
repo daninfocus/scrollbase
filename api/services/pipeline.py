@@ -1,3 +1,5 @@
+﻿from __future__ import annotations
+
 import json
 import logging
 import uuid
@@ -6,7 +8,7 @@ from pathlib import Path
 import asyncpg
 
 from config import settings
-from services import categoriser, chunker, downloader, embedder, extractor, ocr, transcriber
+from services import categoriser, chunker, downloader, embedder, enricher, extractor, ocr, transcriber
 from services.ingesters import article, reddit, twitter, youtube
 from services.url_router import detect_source_type
 
@@ -123,6 +125,45 @@ async def _content_pipeline(
             "metadata": {},
         }
         logger.info("[job:%s] Direct ingest — skipping scraper (%d words)", job_id, data["word_count"])
+    elif stored_meta.get("content_ingest"):
+        reel_dir = Path(settings.data_dir) / "videos" / reel_id
+        body_text = stored_meta.get("body_text") or ""
+
+        for ext in ("webm", "wav", "mp3"):
+            audio_path = reel_dir / f"audio.{ext}"
+            if audio_path.exists():
+                logger.info("[job:%s] Transcribing extension audio (%s)", job_id, audio_path.name)
+                transcript = await transcriber.transcribe_audio(audio_path)
+                if transcript:
+                    body_text = (body_text + "\n\n" + transcript).strip() if body_text else transcript
+                audio_path.unlink(missing_ok=True)
+                break
+
+        thumb_path = None
+        if stored_meta.get("thumbnail_url"):
+            try:
+                import httpx
+                reel_dir.mkdir(parents=True, exist_ok=True)
+                thumb_file = reel_dir / "thumb.jpg"
+                async with httpx.AsyncClient(timeout=10) as client:
+                    resp = await client.get(stored_meta["thumbnail_url"])
+                if resp.status_code == 200:
+                    thumb_file.write_bytes(resp.content)
+                    thumb_path = thumb_file
+                    logger.info("[job:%s] Saved thumbnail (%d bytes)", job_id, len(resp.content))
+            except Exception as exc:
+                logger.warning("[job:%s] Thumbnail download failed: %s", job_id, exc)
+
+        data = {
+            "body_text": body_text,
+            "title": stored_meta.get("title") or "",
+            "author": stored_meta.get("author") or "",
+            "published_at": None,
+            "thumbnail_path": str(thumb_path) if thumb_path else None,
+            "word_count": len(body_text.split()),
+            "metadata": {},
+        }
+        logger.info("[job:%s] Content ingest — %d words", job_id, data["word_count"])
     elif source_type == "youtube":
         t_mode = stored_meta.get("transcription_mode", "auto")
         data = await youtube.ingest(url, reel_id, t_mode)
@@ -152,6 +193,7 @@ async def _content_pipeline(
         )
 
     meta = await _categorise_and_save(reel_uuid, body_text, url, "", pool)
+    await enricher.enrich(reel_uuid, meta.get("entities", []), pool)
     await _embed_and_chunk(
         reel_uuid, body_text,
         meta.get("title") or data.get("title") or "",
@@ -169,6 +211,7 @@ async def _reel_pipeline(
     job_id: str,
     url: str,
     pool: asyncpg.Pool,
+    source_type: str = "reel",
 ) -> None:
     output_dir = Path(settings.data_dir) / "videos" / reel_id
     frames_dir = output_dir / "frames"
@@ -199,8 +242,9 @@ async def _reel_pipeline(
 
     if video_path is None:
         logger.info("[job:%s] Downloading", job_id)
+        cookies = settings.tiktok_cookies if source_type == "tiktok" else settings.instagram_cookies
         video_path, thumb_path, canonical_url = await downloader.download(
-            url, output_dir, settings.instagram_cookies
+            url, output_dir, cookies
         )
         if canonical_url != url:
             async with pool.acquire() as conn:
@@ -261,6 +305,7 @@ async def _reel_pipeline(
     else:
         logger.info("[job:%s] Categorising", job_id)
         meta = await _categorise_and_save(reel_uuid, transcript, url, ocr_text, pool)
+        await enricher.enrich(reel_uuid, meta.get("entities", []), pool)
         async with pool.acquire() as conn:
             await conn.execute(
                 """UPDATE reels SET duration_seconds = $2, video_path = $3, thumbnail_path = $4
@@ -312,9 +357,18 @@ async def run_pipeline(
     logger.info("[job:%s] Pipeline starting for %s (type=%s)", job_id, url, source_type)
     await _set_job_status(pool, job_uuid, "processing")
 
+    # If the extension pre-sent content (with or without audio), always use the
+    # content pipeline — never attempt to download/scrape the URL.
+    async with pool.acquire() as conn:
+        meta_raw = await conn.fetchval("SELECT metadata FROM reels WHERE id = $1", reel_uuid)
+    stored_meta = json.loads(meta_raw) if meta_raw else {}
+    is_extension_ingest = stored_meta.get("content_ingest") or stored_meta.get("direct_ingest")
+
     try:
-        if source_type == "reel":
-            await _reel_pipeline(reel_id, reel_uuid, job_id, url, pool)
+        if is_extension_ingest:
+            await _content_pipeline(reel_id, reel_uuid, job_id, url, source_type, pool)
+        elif source_type in ("reel", "tiktok"):
+            await _reel_pipeline(reel_id, reel_uuid, job_id, url, pool, source_type=source_type)
         else:
             await _content_pipeline(reel_id, reel_uuid, job_id, url, source_type, pool)
 

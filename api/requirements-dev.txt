@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest>=8.0
+pytest-asyncio>=0.24
+eval_type_backport  # lets the test suite run on Python 3.9 (prod uses 3.10+)

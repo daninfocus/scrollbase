@@ -108,3 +108,15 @@ class AskResponse(BaseModel):
 class GeneratePageRequest(BaseModel):
     topic: str
     category_id: Optional[int] = None
+
+
+class ContentIngestRequest(BaseModel):
+    url: str
+    source_type: str = "article"
+    title: Optional[str] = None
+    body_text: Optional[str] = None
+    author: Optional[str] = None
+    thumbnail_url: Optional[str] = None
+    audio_base64: Optional[str] = None
+    audio_format: str = "webm"
+    metadata: dict = {}

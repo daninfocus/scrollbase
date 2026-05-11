@@ -119,29 +119,29 @@ function SingleTab({ onClose }: { onClose: () => void }) {
     return (
       <form onSubmit={handleSubmit} className="space-y-3">
         <div className="relative">
-          <Link className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-lead pointer-events-none" />
+          <Link className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-subtle pointer-events-none" />
           <input
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             placeholder="https://… Instagram, YouTube, Reddit, Twitter/X, articles…"
-            className="w-full bg-graphite border border-lead/20 focus:border-mercury-blue/50 rounded-pill pl-10 pr-4 py-2.5 text-sm text-starlight placeholder-lead outline-none transition-colors"
+            className="w-full bg-bg-dark border border-border focus:border-orange/50 rounded-pill pl-10 pr-4 py-2.5 text-sm text-ink placeholder-ink-subtle outline-none transition-colors"
             required
             autoFocus
           />
         </div>
 
         {previewing && (
-          <p className="text-xs text-lead animate-pulse px-1">Detecting source…</p>
+          <p className="text-xs text-ink-subtle animate-pulse px-1">Detecting source…</p>
         )}
 
         {preview && !previewing && (
-          <div className="bg-graphite border border-lead/20 rounded overflow-hidden">
+          <div className="bg-bg-dark border border-border rounded overflow-hidden">
             <div className="flex gap-3 p-3">
               {preview.thumbnail_url && (
                 <img
                   src={preview.thumbnail_url}
                   alt=""
-                  className="w-12 h-12 object-cover shrink-0 rounded bg-deep-space"
+                  className="w-12 h-12 object-cover shrink-0 rounded bg-bg"
                   onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
                 />
               )}
@@ -155,10 +155,10 @@ function SingleTab({ onClose }: { onClose: () => void }) {
                   </span>
                 )}
                 {preview.title && (
-                  <p className="text-xs text-starlight font-medium line-clamp-2">{preview.title}</p>
+                  <p className="text-xs text-ink font-medium line-clamp-2">{preview.title}</p>
                 )}
                 {preview.author && (
-                  <p className="text-[10px] text-lead mt-0.5">{preview.author}</p>
+                  <p className="text-[10px] text-ink-subtle mt-0.5">{preview.author}</p>
                 )}
                 {preview.error && (
                   <p className="text-[10px] text-amber-400">{preview.error}</p>
@@ -167,7 +167,7 @@ function SingleTab({ onClose }: { onClose: () => void }) {
             </div>
 
             {showIgWarn && (
-              <div className="border-t border-lead/15 px-3 pb-3">
+              <div className="border-t border-border px-3 pb-3">
                 <CredWarn>
                   Instagram cookies not set — go to{' '}
                   <span className="text-amber-300 font-medium">Settings ⚙</span>{' '}
@@ -176,7 +176,7 @@ function SingleTab({ onClose }: { onClose: () => void }) {
               </div>
             )}
             {showTwWarn && (
-              <div className="border-t border-lead/15 px-3 pb-3">
+              <div className="border-t border-border px-3 pb-3">
                 <CredWarn>
                   Twitter cookies not set — go to{' '}
                   <span className="text-amber-300 font-medium">Settings ⚙</span>{' '}
@@ -187,8 +187,8 @@ function SingleTab({ onClose }: { onClose: () => void }) {
             )}
 
             {preview.source_type === 'youtube' && (
-              <div className="border-t border-lead/15 px-3 py-2.5">
-                <p className="text-[11px] text-lead uppercase tracking-wider mb-2">Transcription mode</p>
+              <div className="border-t border-border px-3 py-2.5">
+                <p className="text-[11px] text-ink-subtle uppercase tracking-wider mb-2">Transcription mode</p>
                 <div className="flex gap-1.5">
                   {(['auto', 'captions', 'whisper'] as const).map((mode) => (
                     <button
@@ -197,15 +197,15 @@ function SingleTab({ onClose }: { onClose: () => void }) {
                       onClick={() => setTranscriptionMode(mode)}
                       className={`px-3 py-1 text-xs rounded-full transition-colors ${
                         transcriptionMode === mode
-                          ? 'bg-mercury-blue text-white font-medium'
-                          : 'bg-midnight-slate text-lead hover:text-silver border border-lead/20'
+                          ? 'bg-orange text-white font-medium'
+                          : 'bg-bg-card text-ink-subtle hover:text-ink-muted border border-border'
                       }`}
                     >
                       {mode === 'auto' ? 'Auto' : mode === 'captions' ? 'Captions' : 'Whisper AI'}
                     </button>
                   ))}
                 </div>
-                <p className="text-[10px] text-lead mt-1.5">
+                <p className="text-[10px] text-ink-subtle mt-1.5">
                   {transcriptionMode === 'captions' && "Use YouTube's built-in captions (fastest)"}
                   {transcriptionMode === 'whisper' && 'Run Whisper locally (more accurate, slower)'}
                   {transcriptionMode === 'auto' && 'Use captions if available, Whisper otherwise'}
@@ -224,7 +224,7 @@ function SingleTab({ onClose }: { onClose: () => void }) {
         <button
           type="submit"
           disabled={submitting}
-          className="w-full bg-mercury-blue hover:bg-[#6175f0] disabled:opacity-30 text-white py-2.5 text-sm font-medium rounded-pill transition-colors"
+          className="w-full bg-orange hover:bg-orange-light disabled:opacity-30 text-white py-2.5 text-sm font-medium rounded-pill transition-colors"
         >
           {submitting ? 'Queuing…' : 'Process'}
         </button>
@@ -238,24 +238,24 @@ function SingleTab({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3 bg-graphite border border-lead/20 rounded px-4 py-3">
+      <div className="flex items-center gap-3 bg-bg-dark border border-border rounded px-4 py-3">
         {isDone ? (
-          <span className="text-mercury-blue text-sm">✓</span>
+          <span className="text-orange text-sm">✓</span>
         ) : isFailed ? (
           <span className="text-red-400 text-sm">✗</span>
         ) : (
-          <span className="w-2 h-2 bg-mercury-blue animate-pulse rounded-full shrink-0" />
+          <span className="w-2 h-2 bg-orange animate-pulse rounded-full shrink-0" />
         )}
         <div className="min-w-0">
-          <p className="text-sm font-medium text-starlight">
+          <p className="text-sm font-medium text-ink">
             {isDone ? 'Done' : isFailed ? 'Failed' : 'Processing…'}
           </p>
-          <p className="text-xs text-lead truncate">{url}</p>
+          <p className="text-xs text-ink-subtle truncate">{url}</p>
         </div>
       </div>
 
       {isProcessing && (
-        <p className="text-xs text-lead text-center">
+        <p className="text-xs text-ink-subtle text-center">
           First run takes 2–5 min while models load
         </p>
       )}
@@ -263,7 +263,7 @@ function SingleTab({ onClose }: { onClose: () => void }) {
       {isDone && (
         <button
           onClick={onClose}
-          className="w-full bg-mercury-blue hover:bg-[#6175f0] text-white py-2.5 text-sm font-medium rounded-pill transition-colors"
+          className="w-full bg-orange hover:bg-orange-light text-white py-2.5 text-sm font-medium rounded-pill transition-colors"
         >
           Done ✓
         </button>
@@ -276,7 +276,7 @@ function SingleTab({ onClose }: { onClose: () => void }) {
           </div>
           <button
             onClick={() => setJob(null)}
-            className="text-xs text-lead hover:text-silver transition-colors"
+            className="text-xs text-ink-subtle hover:text-ink-muted transition-colors"
           >
             ← Try again
           </button>
@@ -319,7 +319,7 @@ function BatchTab({ onClose, setLocked }: { onClose: () => void; setLocked: (v: 
     return (
       <>
         {result.skipped > 0 && (
-          <p className="text-xs text-lead mb-3 text-center">
+          <p className="text-xs text-ink-subtle mb-3 text-center">
             {result.skipped} invalid URL{result.skipped !== 1 ? 's' : ''} skipped
           </p>
         )}
@@ -335,10 +335,10 @@ function BatchTab({ onClose, setLocked }: { onClose: () => void; setLocked: (v: 
         onChange={(e) => setRaw(e.target.value)}
         placeholder={"paste URLs, one per line:\n\nhttps://www.instagram.com/reel/…\nhttps://youtu.be/…\nhttps://reddit.com/r/…"}
         rows={8}
-        className="w-full bg-graphite border border-lead/20 focus:border-mercury-blue/50 rounded px-4 py-3 text-sm text-starlight placeholder-lead outline-none transition-colors resize-none"
+        className="w-full bg-bg-dark border border-border focus:border-orange/50 rounded px-4 py-3 text-sm text-ink placeholder-ink-subtle outline-none transition-colors resize-none"
         autoFocus
       />
-      <div className="flex items-center justify-between text-xs text-lead">
+      <div className="flex items-center justify-between text-xs text-ink-subtle">
         <span>{urls.length > 0 ? `${urls.length} URL${urls.length !== 1 ? 's' : ''} detected` : 'No URLs detected yet'}</span>
       </div>
       {error && (
@@ -347,7 +347,7 @@ function BatchTab({ onClose, setLocked }: { onClose: () => void; setLocked: (v: 
       <button
         type="submit"
         disabled={submitting || urls.length === 0}
-        className="w-full bg-mercury-blue hover:bg-[#6175f0] disabled:opacity-30 text-white py-2.5 text-sm font-medium rounded-pill transition-colors"
+        className="w-full bg-orange hover:bg-orange-light disabled:opacity-30 text-white py-2.5 text-sm font-medium rounded-pill transition-colors"
       >
         {submitting ? 'Queuing…' : `Queue ${urls.length || ''} item${urls.length !== 1 ? 's' : ''}`}
       </button>
@@ -384,17 +384,17 @@ function ProgressView({ total, onClose }: { total: number; onClose: () => void }
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        <div className="flex justify-between text-xs text-lead">
+        <div className="flex justify-between text-xs text-ink-subtle">
           <span>{done} / {total} processed</span>
           {failed > 0 && <span className="text-red-400">{failed} failed</span>}
         </div>
-        <div className="w-full bg-graphite rounded-full h-1.5 overflow-hidden">
+        <div className="w-full bg-bg-dark rounded-full h-1.5 overflow-hidden">
           <div
-            className="h-full bg-mercury-blue transition-all duration-500 rounded-full"
+            className="h-full bg-orange transition-all duration-500 rounded-full"
             style={{ width: `${pct}%` }}
           />
         </div>
-        <p className="text-xs text-lead text-center">
+        <p className="text-xs text-ink-subtle text-center">
           {allDone ? 'All done — check your library' : 'Processing in background…'}
         </p>
       </div>
@@ -403,8 +403,8 @@ function ProgressView({ total, onClose }: { total: number; onClose: () => void }
         onClick={onClose}
         className={`w-full py-2.5 text-sm font-medium rounded-pill transition-colors ${
           allDone
-            ? 'bg-mercury-blue hover:bg-[#6175f0] text-white'
-            : 'bg-graphite hover:bg-[#2d2d3e] text-silver border border-lead/20'
+            ? 'bg-orange hover:bg-orange-light text-white'
+            : 'bg-bg-dark hover:bg-bg-card text-ink-muted border border-border'
         }`}
       >
         {allDone ? 'Done ✓' : 'Close — continues in background'}
@@ -469,18 +469,18 @@ function InstagramTab({ onClose, setLocked }: { onClose: () => void; setLocked: 
             </CredWarn>
           )}
 
-          <p className="text-xs text-lead leading-relaxed">
+          <p className="text-xs text-ink-subtle leading-relaxed">
             Fetches all your Instagram saved posts using your cookies file.
           </p>
 
           <form onSubmit={handleFetch} className="flex gap-2">
             <div className="relative flex-1">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-lead text-sm">@</span>
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-subtle text-sm">@</span>
               <input
                 value={username}
                 onChange={(e) => setUsername(e.target.value.replace('@', ''))}
                 placeholder="your_username"
-                className="w-full bg-graphite border border-lead/20 focus:border-mercury-blue/50 rounded-pill pl-8 pr-4 py-2 text-sm text-starlight placeholder-lead outline-none transition-colors"
+                className="w-full bg-bg-dark border border-border focus:border-orange/50 rounded-pill pl-8 pr-4 py-2 text-sm text-ink placeholder-ink-subtle outline-none transition-colors"
                 required
                 autoFocus
               />
@@ -488,7 +488,7 @@ function InstagramTab({ onClose, setLocked }: { onClose: () => void; setLocked: 
             <button
               type="submit"
               disabled={fetching || !username}
-              className="shrink-0 bg-graphite hover:bg-[#2d2d3e] disabled:opacity-40 text-silver border border-lead/20 rounded-pill px-4 py-2 text-sm transition-colors"
+              className="shrink-0 bg-bg-dark hover:bg-bg-card disabled:opacity-40 text-ink-muted border border-border rounded-pill px-4 py-2 text-sm transition-colors"
             >
               {fetching ? '…' : 'Fetch'}
             </button>
@@ -504,20 +504,20 @@ function InstagramTab({ onClose, setLocked }: { onClose: () => void; setLocked: 
           )}
 
           {urls !== null && urls.length === 0 && (
-            <p className="text-xs text-lead text-center">
+            <p className="text-xs text-ink-subtle text-center">
               No reels found — check username and cookies
             </p>
           )}
 
           {urls !== null && urls.length > 0 && (
             <div className="space-y-3">
-              <p className="text-sm text-silver text-center">
-                <span className="text-starlight font-medium">{urls.length}</span> saved reels found
+              <p className="text-sm text-ink-muted text-center">
+                <span className="text-ink font-medium">{urls.length}</span> saved reels found
               </p>
               <button
                 onClick={handleQueueAll}
                 disabled={queuing}
-                className="w-full bg-mercury-blue hover:bg-[#6175f0] disabled:opacity-30 text-white py-2.5 text-sm font-medium rounded-pill transition-colors"
+                className="w-full bg-orange hover:bg-orange-light disabled:opacity-30 text-white py-2.5 text-sm font-medium rounded-pill transition-colors"
               >
                 {queuing ? 'Queuing…' : `Queue all ${urls.length} reels`}
               </button>
@@ -545,26 +545,26 @@ export function IngestModal({ onClose }: { onClose: () => void }) {
     <div className="fixed inset-0 z-40 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60" onClick={close} />
 
-      <div className="relative bg-midnight-slate border border-lead/20 rounded w-full max-w-md">
+      <div className="relative bg-bg-card border border-border rounded w-full max-w-md">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-lead/15 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <div>
-            <h2 className="text-sm font-medium text-starlight">Add content</h2>
-            <p className="text-xs text-lead mt-0.5">
+            <h2 className="text-sm font-medium text-ink">Add content</h2>
+            <p className="text-xs text-ink-subtle mt-0.5">
               Instagram · YouTube · Reddit · Twitter/X · articles
             </p>
           </div>
           <button
             onClick={close}
             disabled={locked}
-            className="text-lead hover:text-starlight transition-colors disabled:opacity-20"
+            className="text-ink-subtle hover:text-ink transition-colors disabled:opacity-20"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-lead/15 px-3 pt-3 gap-1">
+        <div className="flex border-b border-border px-3 pt-3 gap-1">
           {([
             { key: 'single', icon: <Link className="w-3 h-3" />, label: 'Single' },
             { key: 'batch',  icon: <List className="w-3 h-3" />, label: 'Batch' },
@@ -575,8 +575,8 @@ export function IngestModal({ onClose }: { onClose: () => void }) {
               onClick={() => setTab(key)}
               className={`flex items-center gap-1.5 px-4 py-2 text-xs rounded-t transition-colors border-b-2 -mb-px ${
                 tab === key
-                  ? 'text-starlight border-mercury-blue'
-                  : 'text-lead hover:text-silver border-transparent'
+                  ? 'text-ink border-orange'
+                  : 'text-ink-subtle hover:text-ink-muted border-transparent'
               }`}
             >
               {icon} {label}

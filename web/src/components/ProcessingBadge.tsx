@@ -25,8 +25,8 @@ export function ProcessingBadge() {
   if (!active) return null
 
   return (
-    <div className="flex items-center gap-2 bg-midnight-slate border border-lead/20 text-silver text-xs px-3 py-1.5 rounded-full">
-      <span className="w-1.5 h-1.5 rounded-full bg-mercury-blue animate-pulse shrink-0" />
+    <div className="pill-orange flex items-center gap-2 text-xs px-3 py-1.5 font-medium">
+      <span className="w-1.5 h-1.5 rounded-full bg-orange-400 animate-pulse shrink-0" />
       {active} processing
     </div>
   )

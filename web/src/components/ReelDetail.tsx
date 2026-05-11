@@ -1,9 +1,9 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   X, ExternalLink, RefreshCw, Trash2, ChevronDown, ChevronUp, Pencil, Check,
 } from 'lucide-react'
-import { deleteReel, reprocessReel, thumbnailUrl, updateReel } from '../api'
+import { deleteReel, fetchThumbnailBlob, reprocessReel, updateReel } from '../api'
 import { CATEGORY_MAP, SOURCE_TYPE_MAP } from '../types'
 import type { Entity, Recipe, Reel, SourceType } from '../types'
 
@@ -37,30 +37,30 @@ function entityLink(e: Entity): string {
 
 function RecipeCard({ recipe }: { recipe: Recipe }) {
   return (
-    <section className="bg-graphite border border-lead/20 rounded p-4 space-y-4">
+    <section className="bg-bg-dark border border-border rounded p-4 space-y-4">
       {recipe.name && (
-        <h3 className="text-starlight font-medium text-sm">{recipe.name}</h3>
+        <h3 className="text-ink font-medium text-sm">{recipe.name}</h3>
       )}
       {(recipe.servings || recipe.prep_time || recipe.cook_time) && (
         <div className="flex flex-wrap gap-2">
           {recipe.servings && (
-            <span className="text-xs bg-midnight-slate text-silver px-3 py-1 rounded-full">🍽️ {recipe.servings}</span>
+            <span className="text-xs bg-bg-card text-ink-muted px-3 py-1 rounded-full">🍽️ {recipe.servings}</span>
           )}
           {recipe.prep_time && (
-            <span className="text-xs bg-midnight-slate text-silver px-3 py-1 rounded-full">⏱️ Prep {recipe.prep_time}</span>
+            <span className="text-xs bg-bg-card text-ink-muted px-3 py-1 rounded-full">⏱️ Prep {recipe.prep_time}</span>
           )}
           {recipe.cook_time && (
-            <span className="text-xs bg-midnight-slate text-silver px-3 py-1 rounded-full">🔥 Cook {recipe.cook_time}</span>
+            <span className="text-xs bg-bg-card text-ink-muted px-3 py-1 rounded-full">🔥 Cook {recipe.cook_time}</span>
           )}
         </div>
       )}
       {recipe.ingredients?.length > 0 && (
         <div>
-          <p className="text-[11px] font-medium text-lead uppercase tracking-wider mb-2">Ingredients</p>
+          <p className="text-[11px] font-medium text-ink-subtle uppercase tracking-wider mb-2">Ingredients</p>
           <ul className="space-y-1">
             {recipe.ingredients.map((ing, i) => (
-              <li key={i} className="flex items-start gap-2 text-sm text-silver">
-                <span className="text-lead shrink-0 mt-0.5">·</span>
+              <li key={i} className="flex items-start gap-2 text-sm text-ink-muted">
+                <span className="text-ink-subtle shrink-0 mt-0.5">·</span>
                 {ing}
               </li>
             ))}
@@ -69,11 +69,11 @@ function RecipeCard({ recipe }: { recipe: Recipe }) {
       )}
       {recipe.steps?.length > 0 && (
         <div>
-          <p className="text-[11px] font-medium text-lead uppercase tracking-wider mb-2">Method</p>
+          <p className="text-[11px] font-medium text-ink-subtle uppercase tracking-wider mb-2">Method</p>
           <ol className="space-y-2">
             {recipe.steps.map((step, i) => (
-              <li key={i} className="flex items-start gap-3 text-sm text-silver">
-                <span className="shrink-0 w-5 h-5 rounded-full bg-mercury-blue/20 text-mercury-blue text-xs flex items-center justify-center font-medium mt-0.5">
+              <li key={i} className="flex items-start gap-3 text-sm text-ink-muted">
+                <span className="shrink-0 w-5 h-5 rounded-full bg-orange/20 text-orange text-xs flex items-center justify-center font-medium mt-0.5">
                   {i + 1}
                 </span>
                 {step}
@@ -83,11 +83,11 @@ function RecipeCard({ recipe }: { recipe: Recipe }) {
         </div>
       )}
       {recipe.tips && recipe.tips.length > 0 && (
-        <div className="border-t border-lead/20 pt-3">
-          <p className="text-[11px] font-medium text-lead uppercase tracking-wider mb-2">Tips</p>
+        <div className="border-t border-border pt-3">
+          <p className="text-[11px] font-medium text-ink-subtle uppercase tracking-wider mb-2">Tips</p>
           <ul className="space-y-1">
             {recipe.tips.map((tip, i) => (
-              <li key={i} className="flex items-start gap-2 text-sm text-silver italic">
+              <li key={i} className="flex items-start gap-2 text-sm text-ink-muted italic">
                 <span className="shrink-0 mt-0.5">💡</span>
                 {tip}
               </li>
@@ -125,7 +125,18 @@ export function ReelDetail({
   const [editingUrl, setEditingUrl] = useState(false)
   const [urlDraft, setUrlDraft] = useState(reel.url ?? '')
   const [currentUrl, setCurrentUrl] = useState(reel.url ?? '')
+  const [thumbSrc, setThumbSrc] = useState<string | null>(null)
   const qc = useQueryClient()
+
+  useEffect(() => {
+    if (!reel.thumbnail_path) return
+    let blobUrl: string | null = null
+    let cancelled = false
+    fetchThumbnailBlob(reel.id).then(url => {
+      if (!cancelled) { blobUrl = url; setThumbSrc(url) }
+    })
+    return () => { cancelled = true; if (blobUrl) URL.revokeObjectURL(blobUrl) }
+  }, [reel.id, reel.thumbnail_path])
   const cat = reel.category_id ? CATEGORY_MAP[reel.category_id] : null
   const effectiveType = ((reel.source_type ?? 'reel') || 'reel') as SourceType
   const src = SOURCE_TYPE_MAP[effectiveType] ?? SOURCE_TYPE_MAP.reel
@@ -173,13 +184,13 @@ export function ReelDetail({
     <>
       <div className="fixed inset-0 bg-black/50 z-20 transition-opacity" onClick={onClose} />
 
-      <aside className="fixed right-0 top-0 h-full w-full max-w-lg bg-midnight-slate border-l border-lead/20 z-30 flex flex-col">
+      <aside className="fixed right-0 top-0 h-full w-full max-w-lg bg-bg-card border-l border-border z-30 flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-lead/15 shrink-0">
-          <h2 className="text-starlight font-medium text-sm truncate pr-4">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border shrink-0">
+          <h2 className="text-ink font-medium text-sm truncate pr-4">
             {reel.title ?? 'Untitled'}
           </h2>
-          <button onClick={onClose} className="text-lead hover:text-starlight transition-colors">
+          <button onClick={onClose} className="text-ink-subtle hover:text-ink transition-colors">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -187,9 +198,9 @@ export function ReelDetail({
         {/* Scrollable body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {/* Thumbnail */}
-          {reel.thumbnail_path && (
+          {thumbSrc && (
             <img
-              src={thumbnailUrl(reel.id)}
+              src={thumbSrc}
               alt={reel.title ?? 'Reel'}
               className="w-full max-h-64 object-cover"
             />
@@ -214,17 +225,17 @@ export function ReelDetail({
               </span>
             )}
             {reel.author && (
-              <span className="text-xs bg-graphite text-silver px-3 py-1 rounded-full">
+              <span className="text-xs bg-bg-dark text-ink-muted px-3 py-1 rounded-full">
                 {reel.author}
               </span>
             )}
             {reel.published_at && (
-              <span className="text-xs text-lead">
+              <span className="text-xs text-ink-subtle">
                 {new Date(reel.published_at).toLocaleDateString()}
               </span>
             )}
             {reel.language && (
-              <span className="text-xs bg-graphite text-silver px-3 py-1 rounded-full uppercase tracking-wide">
+              <span className="text-xs bg-bg-dark text-ink-muted px-3 py-1 rounded-full uppercase tracking-wide">
                 {reel.language}
               </span>
             )}
@@ -235,10 +246,10 @@ export function ReelDetail({
                     value={urlDraft}
                     onChange={(e) => setUrlDraft(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter') saveUrl(); if (e.key === 'Escape') setEditingUrl(false) }}
-                    className="text-xs bg-graphite border border-mercury-blue/50 rounded-full px-3 py-1 text-starlight outline-none w-48"
+                    className="text-xs bg-bg-dark border border-orange/50 rounded-full px-3 py-1 text-ink outline-none w-48"
                     autoFocus
                   />
-                  <button onClick={saveUrl} className="text-mercury-blue hover:text-ghost-blue">
+                  <button onClick={saveUrl} className="text-orange hover:text-orange-light transition-colors">
                     <Check className="w-3.5 h-3.5" />
                   </button>
                 </>
@@ -249,14 +260,14 @@ export function ReelDetail({
                       href={currentUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center gap-1 text-xs text-mercury-blue hover:text-ghost-blue transition-colors"
+                      className="flex items-center gap-1 text-xs text-orange hover:text-orange-light transition-colors"
                     >
                       <ExternalLink className="w-3 h-3" /> Source
                     </a>
                   )}
                   <button
                     onClick={() => { setUrlDraft(currentUrl); setEditingUrl(true) }}
-                    className="text-lead hover:text-silver ml-1 transition-colors"
+                    className="text-ink-subtle hover:text-ink-muted ml-1 transition-colors"
                     title="Edit source URL"
                   >
                     <Pencil className="w-3 h-3" />
@@ -270,7 +281,7 @@ export function ReelDetail({
           {reel.tags.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {reel.tags.map((tag) => (
-                <span key={tag} className="text-xs text-silver bg-graphite border border-lead/20 px-3 py-1 rounded-full">
+                <span key={tag} className="text-xs text-ink-muted bg-bg-dark border border-border px-3 py-1 rounded-full">
                   {tag}
                 </span>
               ))}
@@ -280,8 +291,8 @@ export function ReelDetail({
           {/* Summary */}
           {reel.summary && (
             <section>
-              <h3 className="text-[11px] font-medium text-lead uppercase tracking-wider mb-2">Summary</h3>
-              <p className="text-sm text-silver leading-relaxed">{reel.summary}</p>
+              <h3 className="text-[11px] font-medium text-ink-subtle uppercase tracking-wider mb-2">Summary</h3>
+              <p className="text-sm text-ink-muted leading-relaxed">{reel.summary}</p>
             </section>
           )}
 
@@ -291,7 +302,7 @@ export function ReelDetail({
           {/* Entities */}
           {reel.entities.length > 0 && (
             <section>
-              <h3 className="text-[11px] font-medium text-lead uppercase tracking-wider mb-2">Mentioned</h3>
+              <h3 className="text-[11px] font-medium text-ink-subtle uppercase tracking-wider mb-2">Mentioned</h3>
               <div className="space-y-1.5">
                 {reel.entities.map((e, i) => (
                   <a
@@ -299,11 +310,11 @@ export function ReelDetail({
                     href={entityLink(e)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-2.5 text-sm text-silver hover:text-starlight bg-graphite hover:bg-[#2d2d3e] border border-lead/20 hover:border-lead/40 px-3 py-2 rounded transition-colors group"
+                    className="flex items-center gap-2.5 text-sm text-ink-muted hover:text-ink bg-bg-dark hover:bg-bg-card border border-border hover:border-border-md px-3 py-2 rounded transition-colors group"
                   >
                     <span className="text-base shrink-0">{ENTITY_ICON[e.type] ?? '🔗'}</span>
                     <span className="flex-1 truncate">{entityLabel(e)}</span>
-                    <ExternalLink className="w-3 h-3 text-lead group-hover:text-silver shrink-0" />
+                    <ExternalLink className="w-3 h-3 text-ink-subtle group-hover:text-ink-muted shrink-0" />
                   </a>
                 ))}
               </div>
@@ -313,8 +324,8 @@ export function ReelDetail({
           {/* Notes */}
           <section>
             <div className="flex items-center justify-between mb-2">
-              <h3 className="text-[11px] font-medium text-lead uppercase tracking-wider">Notes</h3>
-              {notesSaved && <span className="text-xs text-mercury-blue">Saved</span>}
+              <h3 className="text-[11px] font-medium text-ink-subtle uppercase tracking-wider">Notes</h3>
+              {notesSaved && <span className="text-xs text-orange">Saved</span>}
             </div>
             <textarea
               value={notes}
@@ -322,7 +333,7 @@ export function ReelDetail({
               onBlur={(e) => saveNotes(e.target.value)}
               placeholder="Add a personal note…"
               rows={3}
-              className="w-full bg-graphite border border-lead/20 focus:border-mercury-blue/50 rounded px-3 py-2.5 text-sm text-silver placeholder-lead outline-none transition-colors resize-none"
+              className="w-full bg-bg-dark border border-border focus:border-orange/50 rounded px-3 py-2.5 text-sm text-ink-muted placeholder-ink-subtle outline-none transition-colors resize-none"
             />
           </section>
 
@@ -331,7 +342,7 @@ export function ReelDetail({
             <section>
               <button
                 onClick={() => setShowTranscript((v) => !v)}
-                className="flex items-center justify-between w-full text-[11px] font-medium text-lead hover:text-starlight uppercase tracking-wider transition-colors"
+                className="flex items-center justify-between w-full text-[11px] font-medium text-ink-subtle hover:text-ink uppercase tracking-wider transition-colors"
               >
                 {effectiveType === 'youtube' ? 'Transcript'
                   : effectiveType === 'article' ? 'Article body'
@@ -345,13 +356,13 @@ export function ReelDetail({
                   {effectiveType === 'youtube' && Array.isArray((reel.metadata as Record<string, unknown>)?.chapters) && (
                     <div className="mt-2 mb-2 flex flex-col gap-1">
                       {((reel.metadata as Record<string, unknown>).chapters as Array<{ title: string; start_time: number }>).map((ch, i) => (
-                        <span key={i} className="text-xs text-mercury-blue">
+                        <span key={i} className="text-xs text-orange">
                           {Math.floor(ch.start_time / 60)}:{String(ch.start_time % 60).padStart(2, '0')} — {ch.title}
                         </span>
                       ))}
                     </div>
                   )}
-                  <div className="mt-2 text-sm text-silver leading-relaxed bg-graphite rounded p-3 max-h-52 overflow-y-auto whitespace-pre-wrap">
+                  <div className="mt-2 text-sm text-ink-muted leading-relaxed bg-bg-dark rounded p-3 max-h-52 overflow-y-auto whitespace-pre-wrap">
                     {reel.transcript}
                   </div>
                 </>
@@ -364,13 +375,13 @@ export function ReelDetail({
             <section>
               <button
                 onClick={() => setShowOcr((v) => !v)}
-                className="flex items-center justify-between w-full text-[11px] font-medium text-lead hover:text-starlight uppercase tracking-wider transition-colors"
+                className="flex items-center justify-between w-full text-[11px] font-medium text-ink-subtle hover:text-ink uppercase tracking-wider transition-colors"
               >
                 On-screen text (OCR)
                 {showOcr ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
               </button>
               {showOcr && (
-                <pre className="mt-2 text-xs text-silver bg-graphite rounded p-3 max-h-52 overflow-y-auto whitespace-pre-wrap font-mono">
+                <pre className="mt-2 text-xs text-ink-muted bg-bg-dark rounded p-3 max-h-52 overflow-y-auto whitespace-pre-wrap font-mono">
                   {reel.ocr_text}
                 </pre>
               )}
@@ -379,18 +390,18 @@ export function ReelDetail({
         </div>
 
         {/* Footer actions */}
-        <div className="flex items-center gap-2 px-6 py-4 border-t border-lead/15 shrink-0">
+        <div className="flex items-center gap-2 px-6 py-4 border-t border-border shrink-0">
           <button
             onClick={handleReprocess}
             disabled={busy}
-            className="flex items-center gap-2 text-sm text-silver hover:text-starlight bg-graphite hover:bg-[#2d2d3e] px-4 py-2 rounded-pill transition-colors disabled:opacity-50 border border-lead/20"
+            className="flex items-center gap-2 text-sm text-ink-muted hover:text-ink bg-bg-dark hover:bg-bg-card px-4 py-2 rounded-pill transition-colors disabled:opacity-50 border border-border"
           >
             <RefreshCw className="w-3.5 h-3.5" /> Reprocess
           </button>
           <button
             onClick={handleDelete}
             disabled={busy}
-            className="flex items-center gap-2 text-sm text-red-400 hover:text-red-300 bg-graphite hover:bg-red-900/20 px-4 py-2 rounded-pill transition-colors disabled:opacity-50 ml-auto border border-lead/20 hover:border-red-900/40"
+            className="flex items-center gap-2 text-sm text-red-400 hover:text-red-300 bg-bg-dark hover:bg-red-900/20 px-4 py-2 rounded-pill transition-colors disabled:opacity-50 ml-auto border border-border hover:border-red-900/40"
           >
             <Trash2 className="w-3.5 h-3.5" /> Delete
           </button>

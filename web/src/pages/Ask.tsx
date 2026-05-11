@@ -41,8 +41,8 @@ export function Ask() {
       <div className="max-w-3xl mx-auto px-5 sm:px-8 py-8">
         {/* Header */}
         <div className="mb-8">
-          <h2 className="text-2xl font-light text-starlight">Ask your library</h2>
-          <p className="text-lead text-sm mt-1">Query your saved content with natural language</p>
+          <h2 className="font-display text-2xl font-light text-ink">Ask your library</h2>
+          <p className="text-ink-subtle text-sm mt-1">Query your saved content with natural language</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3 mb-8">
@@ -51,7 +51,7 @@ export function Ask() {
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="e.g. How do I sharpen a chisel? What are the health benefits of zone 2 cardio?"
             rows={3}
-            className="w-full bg-graphite border border-lead/20 focus:border-mercury-blue/50 rounded px-4 py-3 text-sm text-starlight placeholder-lead outline-none transition-colors resize-none"
+            className="w-full bg-bg-dark border border-border focus:border-orange/50 rounded px-4 py-3 text-sm text-ink placeholder-ink-subtle outline-none transition-colors resize-none"
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) handleSubmit(e)
             }}
@@ -61,7 +61,7 @@ export function Ask() {
             <select
               value={category ?? ''}
               onChange={(e) => setCategory(e.target.value ? +e.target.value : undefined)}
-              className="bg-graphite border border-lead/20 focus:border-mercury-blue/50 rounded-pill px-4 py-2 text-xs text-silver outline-none transition-colors"
+              className="bg-bg-dark border border-border focus:border-orange/50 rounded-pill px-4 py-2 text-xs text-ink-muted outline-none transition-colors"
             >
               <option value="">All categories</option>
               {Object.entries(CATEGORY_MAP).map(([id, cat]) => (
@@ -72,12 +72,12 @@ export function Ask() {
             <button
               type="submit"
               disabled={isPending || !question.trim()}
-              className="flex items-center gap-2 bg-mercury-blue hover:bg-[#6175f0] disabled:opacity-30 disabled:cursor-not-allowed text-white px-5 py-2 text-sm font-medium rounded-pill transition-colors"
+              className="flex items-center gap-2 bg-orange hover:bg-orange-light disabled:opacity-30 disabled:cursor-not-allowed text-white px-5 py-2 text-sm font-medium rounded-pill transition-colors"
             >
               {isPending ? 'Thinking…' : 'Ask'}
             </button>
 
-            <span className="text-xs text-lead/50 font-mono">⌘↵</span>
+            <span className="text-xs text-ink-subtle/50 font-mono">⌘↵</span>
           </div>
         </form>
 
@@ -90,13 +90,13 @@ export function Ask() {
         {result && (
           <div className="space-y-6">
             {/* Answer */}
-            <div className="bg-midnight-slate border border-lead/20 rounded px-6 py-5">
+            <div className="bg-bg-card border border-border rounded px-6 py-5">
               <div className="md-body">
                 <ReactMarkdown remarkPlugins={[remarkGfm]}>
                   {result.answer}
                 </ReactMarkdown>
               </div>
-              <p className="mt-4 pt-3 border-t border-lead/15 text-xs text-lead">
+              <p className="mt-4 pt-3 border-t border-border text-xs text-ink-subtle">
                 {result.chunks_used} chunk{result.chunks_used !== 1 ? 's' : ''} referenced
               </p>
             </div>
@@ -104,7 +104,7 @@ export function Ask() {
             {/* Sources */}
             {result.sources.length > 0 && (
               <div>
-                <h3 className="text-[11px] font-medium text-lead uppercase tracking-wider mb-3">
+                <h3 className="text-[11px] font-medium text-ink-subtle uppercase tracking-wider mb-3">
                   Sources
                 </h3>
                 <div className="space-y-1.5">
@@ -116,7 +116,7 @@ export function Ask() {
                         key={i}
                         onClick={() => openSource(src.reel_id)}
                         disabled={!!loadingReelId}
-                        className="w-full text-left bg-midnight-slate hover:border-mercury-blue/30 disabled:opacity-50 border border-lead/20 rounded px-4 py-3 transition-colors group"
+                        className="w-full text-left bg-bg-card hover:border-border-orange disabled:opacity-50 border border-border rounded px-4 py-3 transition-colors group"
                       >
                         <div className="flex items-start gap-3">
                           <span
@@ -126,12 +126,12 @@ export function Ask() {
                             {srcType.label}
                           </span>
                           <div className="min-w-0 flex-1">
-                            <p className="text-xs font-medium text-starlight group-hover:text-mercury-blue transition-colors truncate">
+                            <p className="text-xs font-medium text-ink group-hover:text-orange transition-colors truncate">
                               {src.title}
                             </p>
-                            <p className="text-[11px] text-lead mt-0.5 line-clamp-2 leading-relaxed">{src.content}</p>
+                            <p className="text-[11px] text-ink-subtle mt-0.5 line-clamp-2 leading-relaxed">{src.content}</p>
                           </div>
-                          <span className="shrink-0 text-xs text-lead group-hover:text-mercury-blue mt-0.5 transition-colors">
+                          <span className="shrink-0 text-xs text-ink-subtle group-hover:text-orange mt-0.5 transition-colors">
                             {isLoading ? '…' : '→'}
                           </span>
                         </div>

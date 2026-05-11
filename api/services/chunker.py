@@ -69,15 +69,16 @@ async def chunk_reel(
         return
 
     async with pool.acquire() as conn:
-        await conn.execute("DELETE FROM reel_chunks WHERE reel_id = $1", reel_uuid)
-        rows = [
-            (reel_uuid, i, chunk, "combined", "[" + ",".join(str(x) for x in emb) + "]")
-            for i, (chunk, emb) in enumerate(zip(chunks, embeddings))
-        ]
-        await conn.executemany(
-            """INSERT INTO reel_chunks (reel_id, chunk_index, content, source, embedding)
-               VALUES ($1, $2, $3, $4, $5::vector)""",
-            rows,
-        )
+        async with conn.transaction():
+            await conn.execute("DELETE FROM reel_chunks WHERE reel_id = $1", reel_uuid)
+            rows = [
+                (reel_uuid, i, chunk, "combined", "[" + ",".join(str(x) for x in emb) + "]")
+                for i, (chunk, emb) in enumerate(zip(chunks, embeddings))
+            ]
+            await conn.executemany(
+                """INSERT INTO reel_chunks (reel_id, chunk_index, content, source, embedding)
+                   VALUES ($1, $2, $3, $4, $5::vector)""",
+                rows,
+            )
 
     logger.info("Chunked reel %s into %d chunks (prefix=%r)", reel_id, len(chunks), prefix[:40] if prefix else "")

@@ -15,9 +15,8 @@ _YOUTUBE_RE = re.compile(
 )
 _TWITTER_RE = re.compile(r"(?:twitter\.com|x\.com)/", re.I)
 _REDDIT_RE = re.compile(r"reddit\.com/r/", re.I)
-_REEL_RE = re.compile(
-    r"(?:instagram\.com/(?:reel|p)/|tiktok\.com/)", re.I
-)
+_INSTAGRAM_RE = re.compile(r"instagram\.com/(?:reel|p)/", re.I)
+_TIKTOK_RE = re.compile(r"(?:tiktok\.com|vm\.tiktok\.com)/", re.I)
 
 
 def detect_source_type(url: str) -> str:
@@ -27,7 +26,9 @@ def detect_source_type(url: str) -> str:
         return "tweet_thread"
     if _REDDIT_RE.search(url):
         return "reddit"
-    if _REEL_RE.search(url):
+    if _TIKTOK_RE.search(url):
+        return "tiktok"
+    if _INSTAGRAM_RE.search(url):
         return "reel"
     return "article"
 
@@ -40,15 +41,40 @@ async def fetch_url_preview(url: str) -> dict:
     try:
         if source_type == "youtube":
             result.update(await _preview_youtube(url))
+        elif source_type == "tiktok":
+            result.update(await _preview_tiktok(url))
         elif source_type == "reddit":
             result.update(await _preview_reddit(url))
         elif source_type == "article":
             result.update(await _preview_article(url))
-        # twitter: skip — unreliable without auth
+        # twitter/instagram: skip — unreliable without auth
     except Exception as exc:
         logger.debug("Preview failed for %s: %s", url, exc)
 
     return result
+
+
+async def _preview_tiktok(url: str) -> dict:
+    """yt-dlp can fetch TikTok metadata without downloading."""
+    cmd = ["yt-dlp", "--dump-json", "--no-download", url]
+    proc = await asyncio.create_subprocess_exec(
+        *cmd,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.DEVNULL,
+    )
+    try:
+        stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=15)
+    except asyncio.TimeoutError:
+        proc.kill()
+        return {}
+    if proc.returncode != 0:
+        return {}
+    info = json.loads(stdout)
+    return {
+        "title": info.get("title") or info.get("description"),
+        "thumbnail": info.get("thumbnail"),
+        "author": info.get("uploader") or info.get("creator"),
+    }
 
 
 async def _preview_youtube(url: str) -> dict:

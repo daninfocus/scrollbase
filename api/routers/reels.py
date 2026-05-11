@@ -1,7 +1,9 @@
+﻿from __future__ import annotations
+
 import json
 import logging
 from pathlib import Path
-from typing import Any, List
+from typing import Any, Dict, List
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -12,6 +14,10 @@ from models import JobResponse, ReelResponse, ReelUpdate
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/reels", tags=["reels"])
 
+# Explicit whitelist prevents column-name injection if new fields are ever added
+# to ReelUpdate without a corresponding review of this endpoint.
+_UPDATABLE_COLS: frozenset[str] = frozenset({"title", "summary", "category_id", "notes", "url"})
+
 
 async def _fetch_tags(conn, reel_id: UUID) -> List[str]:
     rows = await conn.fetch(
@@ -21,17 +27,35 @@ async def _fetch_tags(conn, reel_id: UUID) -> List[str]:
     return [r["name"] for r in rows]
 
 
+async def _fetch_tags_batch(conn, reel_ids: List[UUID]) -> Dict[UUID, List[str]]:
+    """Load tags for multiple reels in a single query."""
+    if not reel_ids:
+        return {}
+    rows = await conn.fetch(
+        "SELECT rt.reel_id, t.name FROM tags t JOIN reel_tags rt ON t.id = rt.tag_id WHERE rt.reel_id = ANY($1)",
+        reel_ids,
+    )
+    result: Dict[UUID, List[str]] = {rid: [] for rid in reel_ids}
+    for row in rows:
+        result[row["reel_id"]].append(row["name"])
+    return result
+
+
 def _parse_jsonb(value: Any) -> Any:
     return json.loads(value) if isinstance(value, str) else value
 
 
-async def _row_to_reel(conn, row) -> ReelResponse:
-    tags = await _fetch_tags(conn, row["id"])
+def _build_reel(row, tags: List[str]) -> ReelResponse:
     row_dict = dict(row)
     row_dict["entities"] = _parse_jsonb(row_dict.get("entities")) or []
     row_dict["recipe"] = _parse_jsonb(row_dict.get("recipe"))
     row_dict["metadata"] = _parse_jsonb(row_dict.get("metadata")) or {}
     return ReelResponse(**row_dict, tags=tags)
+
+
+async def _row_to_reel(conn, row) -> ReelResponse:
+    tags = await _fetch_tags(conn, row["id"])
+    return _build_reel(row, tags)
 
 
 @router.get("", response_model=List[ReelResponse])
@@ -58,7 +82,8 @@ async def list_reels(
                 "SELECT * FROM reels ORDER BY created_at DESC LIMIT $1 OFFSET $2",
                 limit, skip,
             )
-        results = [await _row_to_reel(conn, r) for r in rows]
+        tags_map = await _fetch_tags_batch(conn, [r["id"] for r in rows])
+        results = [_build_reel(r, tags_map.get(r["id"], [])) for r in rows]
 
     response.headers["X-Total-Count"] = str(total)
     return results
@@ -76,7 +101,7 @@ async def get_reel(reel_id: UUID, request: Request):
 
 @router.patch("/{reel_id}", response_model=ReelResponse)
 async def update_reel(reel_id: UUID, body: ReelUpdate, request: Request):
-    updates = body.model_dump(exclude_none=True)
+    updates = {k: v for k, v in body.model_dump(exclude_none=True).items() if k in _UPDATABLE_COLS}
     if not updates:
         raise HTTPException(400, "Nothing to update")
 
@@ -144,7 +169,10 @@ async def get_thumbnail(reel_id: UUID, request: Request):
         raise HTTPException(404, "Reel not found")
     if not row["thumbnail_path"]:
         raise HTTPException(404, "Thumbnail not yet available")
-    path = Path(row["thumbnail_path"])
+    path = Path(row["thumbnail_path"]).resolve()
+    from config import settings as _settings
+    if not path.is_relative_to(Path(_settings.data_dir).resolve()):
+        raise HTTPException(403, "Invalid thumbnail path")
     if not path.exists():
         raise HTTPException(404, "Thumbnail file missing from disk")
     return FileResponse(path, media_type="image/jpeg")

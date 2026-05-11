@@ -8,6 +8,7 @@ from models import (
     AskRequest, AskResponse, GeneratePageRequest,
     KnowledgePageDetail, KnowledgePageSummary,
 )
+from rate_limit import limiter
 from services import rag
 
 logger = logging.getLogger(__name__)
@@ -19,7 +20,8 @@ _gen_jobs: dict[str, dict] = {}
 
 
 @router.post("/ask", response_model=AskResponse)
-async def ask(body: AskRequest, request: Request):
+@limiter.limit("20/minute")
+async def ask(request: Request, body: AskRequest):
     pool = request.app.state.db
     try:
         result = await rag.ask(body.question, pool, category_id=body.category)
@@ -60,11 +62,19 @@ async def get_page(page_id: UUID, request: Request):
     return KnowledgePageDetail(**dict(row))
 
 
-@router.post("/pages/generate")
-async def generate_page(body: GeneratePageRequest, request: Request):
+@router.post("/pages/generate", status_code=202)
+@limiter.limit("5/minute")
+async def generate_page(request: Request, body: GeneratePageRequest):
     import uuid
     pool = request.app.state.db
     job_id = str(uuid.uuid4())
+
+    # Evict old completed/failed jobs to prevent unbounded memory growth
+    if len(_gen_jobs) > 200:
+        stale = [k for k, v in _gen_jobs.items() if v["status"] in ("done", "failed")]
+        for k in stale[:100]:
+            del _gen_jobs[k]
+
     _gen_jobs[job_id] = {"status": "pending", "page_id": None, "error": None}
 
     async def _run():

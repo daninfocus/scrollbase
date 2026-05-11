@@ -155,8 +155,8 @@ async def ask(
     ]
     context = "\n\n".join(context_parts)
 
-    client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
-    message = client.messages.create(
+    client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
+    message = await client.messages.create(
         model=_ANSWER_MODEL,
         max_tokens=2048,
         system=_ANSWER_SYSTEM,
@@ -191,8 +191,8 @@ async def generate_knowledge_page(
     source_reel_ids = [s["reel_id"] for s in rag_result["sources"]]
     context_for_page = rag_result["answer"]
 
-    client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
-    message = client.messages.create(
+    client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
+    message = await client.messages.create(
         model=_ANSWER_MODEL,
         max_tokens=4096,
         system=_PAGE_SYSTEM,
