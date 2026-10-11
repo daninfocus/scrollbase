@@ -182,7 +182,7 @@ export function ReelDetail({
 
   return (
     <>
-      <div className="fixed inset-0 bg-black/50 z-20 transition-opacity" onClick={onClose} />
+      <div className="fixed inset-0 bg-ink/25 backdrop-blur-badge z-20 transition-opacity" onClick={onClose} />
 
       <aside className="fixed right-0 top-0 h-full w-full max-w-lg bg-bg-card border-l border-border z-30 flex flex-col">
         {/* Header */}
@@ -202,7 +202,7 @@ export function ReelDetail({
             <img
               src={thumbSrc}
               alt={reel.title ?? 'Reel'}
-              className="w-full max-h-64 object-cover"
+              className="w-full max-h-64 object-cover rounded-xl border border-border"
             />
           )}
 
@@ -246,7 +246,7 @@ export function ReelDetail({
                     value={urlDraft}
                     onChange={(e) => setUrlDraft(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter') saveUrl(); if (e.key === 'Escape') setEditingUrl(false) }}
-                    className="text-xs bg-bg-dark border border-orange/50 rounded-full px-3 py-1 text-ink outline-none w-48"
+                    className="text-xs bg-bg-dark border border-emerald rounded-full px-3 py-1 text-ink outline-none w-48"
                     autoFocus
                   />
                   <button onClick={saveUrl} className="text-orange hover:text-orange-light transition-colors">
@@ -333,7 +333,7 @@ export function ReelDetail({
               onBlur={(e) => saveNotes(e.target.value)}
               placeholder="Add a personal note…"
               rows={3}
-              className="w-full bg-bg-dark border border-border focus:border-orange/50 rounded px-3 py-2.5 text-sm text-ink-muted placeholder-ink-subtle outline-none transition-colors resize-none"
+              className="w-full bg-bg-dark border border-border focus:border-emerald focus:ring-2 focus:ring-emerald/15 rounded px-3 py-2.5 text-sm text-ink-muted placeholder-ink-subtle outline-none transition-colors resize-none"
             />
           </section>
 
@@ -401,7 +401,7 @@ export function ReelDetail({
           <button
             onClick={handleDelete}
             disabled={busy}
-            className="flex items-center gap-2 text-sm text-red-400 hover:text-red-300 bg-bg-dark hover:bg-red-900/20 px-4 py-2 rounded-pill transition-colors disabled:opacity-50 ml-auto border border-border hover:border-red-900/40"
+            className="flex items-center gap-2 text-sm text-status-crit-text hover:text-red-700 bg-bg-dark hover:bg-status-crit-bg px-4 py-2 rounded-pill transition-colors disabled:opacity-50 ml-auto border border-border hover:border-status-crit-border"
           >
             <Trash2 className="w-3.5 h-3.5" /> Delete
           </button>

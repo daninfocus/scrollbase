@@ -1,16 +1,17 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   content: ['./src/**/*.{js,ts,jsx,tsx,html}'],
-  darkMode: 'class',
+  // Light theme only — modelled on the "beautiful-ui" reference system.
 
   theme: {
     extend: {
 
       // ── Fonts ──────────────────────────────────────────────
       fontFamily: {
-        sans:    ['Inter', 'sans-serif'],
-        display: ['Cormorant Garamond', 'Georgia', 'serif'],
-        mono:    ['ui-monospace', 'SFMono-Regular', 'monospace'],
+        sans:    ['Inter', 'system-ui', 'sans-serif'],
+        // `display` kept for backwards-compat with existing markup, now sans.
+        display: ['Inter', 'system-ui', 'sans-serif'],
+        mono:    ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
 
       fontWeight: {
@@ -23,70 +24,93 @@ module.exports = {
 
       // ── Colours ────────────────────────────────────────────
       colors: {
-        // Backgrounds
+        // Surfaces / backgrounds (existing token names, repointed to light)
         bg: {
-          DEFAULT: '#0a0a0c',
-          alt:     '#0a0a0b',
-          dark:    '#080809',
-          footer:  '#17171c',
-          card:    'rgba(22, 22, 26, 0.95)',
+          DEFAULT: '#f7f7f5',                 // app background (warm off-white)
+          alt:     '#fbfbfa',                 // slightly raised panels
+          dark:    '#f0f0ec',                 // inset fields / hover wells
+          footer:  '#efefec',
+          card:    '#ffffff',                 // cards, modals, dropdowns
         },
 
-        // Orange accent
+        // Primary action accent — reference warm orange
         orange: {
-          DEFAULT: '#f97316',
-          light:   '#fb923c',
-          hover:   '#fb923c',
-          dim:     'rgba(249, 115, 22, 0.14)',
-          glow:    'rgba(249, 115, 22, 0.40)',
+          DEFAULT: '#e56d24',
+          light:   '#f0803a',
+          hover:   '#cf5f1c',
+          dim:     '#fdeee2',                 // soft peach fill
+          pastel:  '#ffd6b8',
+          glow:    'rgba(229, 109, 36, 0.25)',
+        },
+
+        // Reference accents
+        emerald: {
+          DEFAULT: '#1f7a5f',
+          light:   '#2a9074',
+          ink:     '#0f5c45',
+          soft:    '#e4f5ec',
+          pastel:  '#bff3dd',
+        },
+        sky: {
+          DEFAULT: '#2f6fec',
+          ink:     '#1e56c8',
+          soft:    '#e7effe',
+          pastel:  '#bfe0ff',
+        },
+        violet: {
+          DEFAULT: '#7048e8',
+          soft:    '#efeafe',
+          pastel:  '#ddd2fb',
         },
 
         // Text ramp
         ink: {
-          DEFAULT: '#f4f4f5',
-          muted:   'rgba(255, 255, 255, 0.45)',
-          subtle:  'rgba(255, 255, 255, 0.28)',
-          faint:   'rgba(255, 255, 255, 0.10)',
-          footer:  '#75758a',
-          footerLink: '#93939f',
-          mono:    'rgba(255, 255, 255, 0.25)',
+          DEFAULT: '#1c1c1a',                 // headings / primary
+          body:    '#52524e',                 // body copy
+          muted:   '#6f6f69',                 // secondary
+          subtle:  '#9a9a93',                 // helper text
+          faint:   '#c7c7c0',                 // disabled / captions
+          footer:  '#83837d',
+          footerLink: '#5f5f59',
+          mono:    '#a6a6a0',
         },
 
         // Borders
         border: {
-          DEFAULT: 'rgba(255, 255, 255, 0.08)',
-          md:      'rgba(255, 255, 255, 0.10)',
-          lg:      'rgba(255, 255, 255, 0.14)',
-          xl:      'rgba(255, 255, 255, 0.18)',
-          orange:  'rgba(249, 115, 22, 0.32)',
-          'orange-strong': 'rgba(249, 115, 22, 0.60)',
-          'orange-dim':    'rgba(249, 115, 22, 0.28)',
-          'orange-glow':   'rgba(249, 115, 22, 0.38)',  // glass pill border
+          DEFAULT: 'rgba(23, 23, 21, 0.09)',
+          md:      'rgba(23, 23, 21, 0.12)',
+          lg:      'rgba(23, 23, 21, 0.16)',
+          xl:      'rgba(23, 23, 21, 0.20)',
+          orange:  'rgba(229, 109, 36, 0.35)',
+          'orange-strong': 'rgba(229, 109, 36, 0.55)',
+          'orange-dim':    'rgba(229, 109, 36, 0.28)',
+          'orange-glow':   'rgba(229, 109, 36, 0.35)',
+          emerald: 'rgba(31, 122, 95, 0.30)',
         },
 
-        // Status colours (bg tints + text)
+        // Status colours — light pastel tint + readable text
         status: {
-          'good-bg':     'rgba(5, 150, 105, 0.15)',
-          'good-border': 'rgba(5, 150, 105, 0.30)',
-          'good-text':   '#34d399',
-          'good-icon':   '#059669',
+          'good-bg':     '#e4f5ec',
+          'good-border': 'rgba(31, 122, 95, 0.28)',
+          'good-text':   '#1f7a5f',
+          'good-icon':   '#1f7a5f',
 
-          'warn-bg':     'rgba(217, 119, 6, 0.15)',
-          'warn-border': 'rgba(217, 119, 6, 0.30)',
-          'warn-text':   '#fbbf24',
-          'warn-icon':   '#d97706',
+          'warn-bg':     '#fdeee2',
+          'warn-border': 'rgba(180, 90, 27, 0.28)',
+          'warn-text':   '#b4531a',
+          'warn-icon':   '#cf5f1c',
 
-          'crit-bg':     'rgba(220, 38, 38, 0.15)',
-          'crit-border': 'rgba(220, 38, 38, 0.30)',
-          'crit-text':   '#f87171',
-          'crit-icon':   '#dc2626',
+          'crit-bg':     '#fdeae8',
+          'crit-border': 'rgba(192, 57, 43, 0.26)',
+          'crit-text':   '#c0392b',
+          'crit-icon':   '#c0392b',
 
-          'info-bg':     'rgba(96, 165, 250, 0.15)',
-          'info-border': 'rgba(96, 165, 250, 0.30)',
-          'info-text':   '#60a5fa',
+          'info-bg':     '#e7effe',
+          'info-border': 'rgba(47, 111, 236, 0.26)',
+          'info-text':   '#2f6fec',
         },
 
-        // Mac traffic-light dots (used in result card)
+        // Mac traffic-light dots (kept for any window-chrome usage)
         dot: {
           red:    '#ff5f57',
           yellow: '#ffbd2e',
@@ -107,52 +131,33 @@ module.exports = {
         'pill': '999px',
       },
 
-      // ── Box shadows ────────────────────────────────────────
+      // ── Box shadows (soft, light-theme) ────────────────────
       boxShadow: {
-        // Navigation
-        'nav':
-          '0 8px 32px rgba(0,0,0,0.45), 0 0 0 0.5px rgba(255,255,255,0.04), 0 0 60px rgba(249,115,22,0.04)',
+        'nav':     '0 1px 2px rgba(17,17,15,0.05)',
+        'sm':      '0 1px 2px rgba(17,17,15,0.05)',
+        'card':    '0 1px 3px rgba(17,17,15,0.06), 0 1px 2px rgba(17,17,15,0.04)',
+        'card-hover': '0 6px 20px rgba(17,17,15,0.09)',
+        'result':  '0 12px 40px rgba(17,17,15,0.10), 0 0 0 1px rgba(23,23,21,0.05)',
+        'dropdown':'0 12px 32px rgba(17,17,15,0.14), 0 0 0 1px rgba(23,23,21,0.05)',
+        'pop':     '0 8px 28px rgba(17,17,15,0.12)',
 
-        // Cards / modals
-        'card':
-          '0 20px 50px rgba(0,0,0,0.50)',
-        'result':
-          '0 32px 80px rgba(0,0,0,0.70), 0 0 0 1px rgba(249,115,22,0.08)',
-        'dropdown':
-          '0 20px 60px rgba(0,0,0,0.65), 0 0 0 0.5px rgba(255,255,255,0.04)',
-
-        // Pricing
-        'pro-card':
-          '0 0 0 1px rgba(249,115,22,0.10), 0 20px 50px rgba(249,115,22,0.10)',
-        'pro-card-hover':
-          '0 0 0 1px rgba(249,115,22,0.22), 0 24px 60px rgba(249,115,22,0.16)',
-        'ultimate-card':
-          '0 0 0 1px rgba(239,68,68,0.08), 0 18px 44px rgba(239,68,68,0.08)',
-
-        // Orange glows
-        'orange-sm':   '0 0 14px rgba(249,115,22,0.32)',
-        'orange':      '0 0 20px rgba(249,115,22,0.40)',
-        'orange-lg':   '0 4px 20px rgba(249,115,22,0.35)',
-        'orange-xl':   '0 6px 28px rgba(249,115,22,0.45)',
-
-        // FAQ active item
-        'faq-open':
-          '0 18px 40px rgba(249,115,22,0.08)',
-        'faq-closed':
-          '0 8px 20px rgba(0,0,0,0.22)',
+        // Accent glows
+        'orange-sm': '0 1px 2px rgba(229,109,36,0.20)',
+        'orange':    '0 2px 12px rgba(229,109,36,0.22)',
+        'orange-lg': '0 4px 18px rgba(229,109,36,0.24)',
+        'emerald':   '0 2px 12px rgba(31,122,95,0.20)',
       },
 
-      // ── Backdrop blur (used extensively) ──────────────────
+      // ── Backdrop blur ──────────────────────────────────────
       backdropBlur: {
-        'nav':    '24px',
-        'hero':   '20px',
-        'badge':  '8px',
-        'result': '12px',
+        'nav':    '12px',
+        'hero':   '16px',
+        'badge':  '6px',
+        'result': '10px',
       },
 
-      // ── Backdrop saturate ──────────────────────────────────
       backdropSaturate: {
-        '200': '200%',
+        '200': '180%',
       },
 
       // ── Spacing extras ─────────────────────────────────────
@@ -163,53 +168,41 @@ module.exports = {
         '26':   '104px',
         '30':   '120px',
         '52':   '208px',
+        'sidebar': '236px',
       },
 
       // ── Max widths ─────────────────────────────────────────
       maxWidth: {
         'nav':      '860px',
-        'pricing':  '1280px',
-        'faq':      '760px',
-        'cta':      '56rem',   // ~896px
+        'content':  '1200px',
+        'reading':  '760px',
       },
 
       // ── Font sizes ─────────────────────────────────────────
       fontSize: {
-        // Fixed sizes used in UI
         '2xs': ['10px', { lineHeight: '1.4' }],
         'xs':  ['11px', { lineHeight: '1.5' }],
-        'sm':  ['12.5px', { lineHeight: '1.6' }],
+        'sm':  ['12.5px', { lineHeight: '1.55' }],
         'base': ['13px', { lineHeight: '1.6' }],
-        'md':  ['1.0625rem', { lineHeight: '1.68' }],  // body copy
-        'lg':  ['15px', { lineHeight: '1.5' }],
-
-        // Clamp scales for headings (use as CSS custom properties or inline styles)
-        // These can't be expressed natively in Tailwind; use plugin or inline style:
-        //   clamp(3rem, 8.5vw, 6.8rem)  — hero H1
-        //   clamp(2.4rem, 5vw, 3.8rem)  — section H2 large
-        //   clamp(2.2rem, 4.5vw, 3.5rem)— section H2 medium
-        //   clamp(2rem, 4vw, 3rem)       — pricing H2
-        //   clamp(1.8rem, 3.5vw, 2.8rem) — FAQ H2
+        'md':  ['15px', { lineHeight: '1.6' }],
+        'lg':  ['17px', { lineHeight: '1.5' }],
       },
 
-      // ── Letter spacing ─────────────────────────────────────
       letterSpacing: {
-        'tighter': '-0.025em',  // logo wordmark
-        'tight':   '-0.01em',   // headings, nav
-        'wide':    '0.04em',    // FAQ number chips
-        'wider':   '0.1em',     // overline labels
-        'widest':  '0.12em',    // section overlines
+        'tighter': '-0.03em',
+        'tight':   '-0.015em',
+        'wide':    '0.04em',
+        'wider':   '0.08em',
+        'widest':  '0.12em',
       },
 
-      // ── Line heights ───────────────────────────────────────
       lineHeight: {
-        'display': '1.04',
-        'heading': '1.1',
-        'body':    '1.68',
-        'loose':   '1.78',
+        'display': '1.06',
+        'heading': '1.15',
+        'body':    '1.6',
+        'loose':   '1.72',
       },
 
-      // ── Transitions ────────────────────────────────────────
       transitionTimingFunction: {
         'nav':  'cubic-bezier(.4,0,.2,1)',
       },
@@ -221,49 +214,37 @@ module.exports = {
       // ── Animations ─────────────────────────────────────────
       keyframes: {
         'fade-up': {
-          'from': { opacity: '0', transform: 'translateY(18px)' },
+          'from': { opacity: '0', transform: 'translateY(14px)' },
           'to':   { opacity: '1', transform: 'translateY(0)' },
         },
+        'fade-in': {
+          'from': { opacity: '0' },
+          'to':   { opacity: '1' },
+        },
         'dd-in': {
-          'from': { opacity: '0', transform: 'translateY(-6px) scale(0.97)' },
+          'from': { opacity: '0', transform: 'translateY(-6px) scale(0.98)' },
           'to':   { opacity: '1', transform: 'translateY(0) scale(1)' },
         },
-        'glow-pulse': {
-          '0%, 100%': { opacity: '0.3' },
-          '50%':       { opacity: '0.6' },
+        'shimmer': {
+          '100%': { transform: 'translateX(100%)' },
+        },
+        'blink': {
+          '0%, 100%': { opacity: '1' },
+          '50%':      { opacity: '0' },
         },
       },
 
       animation: {
-        'fade-up': 'fade-up 0.4s ease both',
+        'fade-up': 'fade-up 0.4s cubic-bezier(.2,.7,.3,1) both',
+        'fade-in': 'fade-in 0.3s ease both',
         'dd-in':   'dd-in 0.15s ease both',
-        'glow':    'glow-pulse 3s ease-in-out infinite',
+        'blink':   'blink 1s steps(1) infinite',
       },
 
-      // ── Background images ──────────────────────────────────
       backgroundImage: {
-        // Hero overlays
-        'hero-overlay':
-          'linear-gradient(rgba(5,5,6,0.58) 0%, rgba(5,5,6,0.45) 30%, rgba(5,5,6,0.72) 65%, rgba(5,5,6,0.97) 100%)',
-        'fade-bottom':
-          'linear-gradient(to bottom, transparent, #0a0a0c)',
-
-        // Orange radial glow (hero top)
-        'orange-glow-top':
-          'radial-gradient(at center top, rgba(249,115,22,0.22) 0%, transparent 68%)',
-        // FAQ section radial
-        'orange-glow-center':
-          'radial-gradient(circle at 50% 0%, rgba(249,115,22,0.08) 0%, transparent 55%)',
-
-        // Pricing CTA gradient button
-        'btn-orange':
-          'linear-gradient(135deg, #F97316, #EA580C)',
-        'btn-orange-hover':
-          'linear-gradient(135deg, #FB923C, #F97316)',
-
-        // Checks +23 card
-        'card-orange':
-          'linear-gradient(135deg, rgb(249,115,22) 0%, rgb(234,88,12) 100%)',
+        'btn-orange':      'linear-gradient(180deg, #ef7c33 0%, #e56d24 100%)',
+        'btn-emerald':     'linear-gradient(180deg, #2a9074 0%, #1f7a5f 100%)',
+        'shimmer':         'linear-gradient(90deg, transparent, rgba(23,23,21,0.06), transparent)',
       },
     },
   },

@@ -30,7 +30,7 @@ function parseUrls(raw: string): string[] {
 
 function CredWarn({ children }: { children: React.ReactNode }) {
   return (
-    <div className="border border-amber-700/50 bg-amber-950/20 rounded px-3 py-2 text-xs text-amber-400 leading-relaxed">
+    <div className="border border-status-warn-border bg-status-warn-bg rounded px-3 py-2 text-xs text-status-warn-text leading-relaxed">
       ⚠ {children}
     </div>
   )
@@ -124,7 +124,7 @@ function SingleTab({ onClose }: { onClose: () => void }) {
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             placeholder="https://… Instagram, YouTube, Reddit, Twitter/X, articles…"
-            className="w-full bg-bg-dark border border-border focus:border-orange/50 rounded-pill pl-10 pr-4 py-2.5 text-sm text-ink placeholder-ink-subtle outline-none transition-colors"
+            className="w-full bg-bg-dark border border-border focus:border-emerald focus:ring-2 focus:ring-emerald/15 rounded-pill pl-10 pr-4 py-2.5 text-sm text-ink placeholder-ink-subtle outline-none transition-colors"
             required
             autoFocus
           />
@@ -161,7 +161,7 @@ function SingleTab({ onClose }: { onClose: () => void }) {
                   <p className="text-[10px] text-ink-subtle mt-0.5">{preview.author}</p>
                 )}
                 {preview.error && (
-                  <p className="text-[10px] text-amber-400">{preview.error}</p>
+                  <p className="text-[10px] text-status-warn-text">{preview.error}</p>
                 )}
               </div>
             </div>
@@ -170,7 +170,7 @@ function SingleTab({ onClose }: { onClose: () => void }) {
               <div className="border-t border-border px-3 pb-3">
                 <CredWarn>
                   Instagram cookies not set — go to{' '}
-                  <span className="text-amber-300 font-medium">Settings ⚙</span>{' '}
+                  <span className="text-status-warn-text font-medium">Settings ⚙</span>{' '}
                   to upload your cookies.txt or ingestion will fail.
                 </CredWarn>
               </div>
@@ -179,9 +179,9 @@ function SingleTab({ onClose }: { onClose: () => void }) {
               <div className="border-t border-border px-3 pb-3">
                 <CredWarn>
                   Twitter cookies not set — go to{' '}
-                  <span className="text-amber-300 font-medium">Settings ⚙</span>{' '}
-                  and paste your <code className="text-amber-300">auth_token</code> +{' '}
-                  <code className="text-amber-300">ct0</code>, or ingestion will fail.
+                  <span className="text-status-warn-text font-medium">Settings ⚙</span>{' '}
+                  and paste your <code className="text-status-warn-text">auth_token</code> +{' '}
+                  <code className="text-status-warn-text">ct0</code>, or ingestion will fail.
                 </CredWarn>
               </div>
             )}
@@ -216,7 +216,7 @@ function SingleTab({ onClose }: { onClose: () => void }) {
         )}
 
         {error && (
-          <div className="border border-red-900/50 bg-red-950/20 rounded px-3 py-2 text-sm text-red-400">
+          <div className="border border-status-crit-border bg-status-crit-bg rounded px-3 py-2 text-sm text-status-crit-text">
             {error}
           </div>
         )}
@@ -242,7 +242,7 @@ function SingleTab({ onClose }: { onClose: () => void }) {
         {isDone ? (
           <span className="text-orange text-sm">✓</span>
         ) : isFailed ? (
-          <span className="text-red-400 text-sm">✗</span>
+          <span className="text-status-crit-text text-sm">✗</span>
         ) : (
           <span className="w-2 h-2 bg-orange animate-pulse rounded-full shrink-0" />
         )}
@@ -271,7 +271,7 @@ function SingleTab({ onClose }: { onClose: () => void }) {
 
       {isFailed && (
         <div className="space-y-2">
-          <div className="border border-red-900/50 bg-red-950/20 rounded px-3 py-2 text-sm text-red-400 leading-relaxed">
+          <div className="border border-status-crit-border bg-status-crit-bg rounded px-3 py-2 text-sm text-status-crit-text leading-relaxed">
             {job.error}
           </div>
           <button
@@ -335,14 +335,14 @@ function BatchTab({ onClose, setLocked }: { onClose: () => void; setLocked: (v: 
         onChange={(e) => setRaw(e.target.value)}
         placeholder={"paste URLs, one per line:\n\nhttps://www.instagram.com/reel/…\nhttps://youtu.be/…\nhttps://reddit.com/r/…"}
         rows={8}
-        className="w-full bg-bg-dark border border-border focus:border-orange/50 rounded px-4 py-3 text-sm text-ink placeholder-ink-subtle outline-none transition-colors resize-none"
+        className="w-full bg-bg-dark border border-border focus:border-emerald focus:ring-2 focus:ring-emerald/15 rounded px-4 py-3 text-sm text-ink placeholder-ink-subtle outline-none transition-colors resize-none"
         autoFocus
       />
       <div className="flex items-center justify-between text-xs text-ink-subtle">
         <span>{urls.length > 0 ? `${urls.length} URL${urls.length !== 1 ? 's' : ''} detected` : 'No URLs detected yet'}</span>
       </div>
       {error && (
-        <div className="border border-red-900/50 bg-red-950/20 rounded px-3 py-2 text-sm text-red-400">{error}</div>
+        <div className="border border-status-crit-border bg-status-crit-bg rounded px-3 py-2 text-sm text-status-crit-text">{error}</div>
       )}
       <button
         type="submit"
@@ -386,7 +386,7 @@ function ProgressView({ total, onClose }: { total: number; onClose: () => void }
       <div className="space-y-2">
         <div className="flex justify-between text-xs text-ink-subtle">
           <span>{done} / {total} processed</span>
-          {failed > 0 && <span className="text-red-400">{failed} failed</span>}
+          {failed > 0 && <span className="text-status-crit-text">{failed} failed</span>}
         </div>
         <div className="w-full bg-bg-dark rounded-full h-1.5 overflow-hidden">
           <div
@@ -465,7 +465,7 @@ function InstagramTab({ onClose, setLocked }: { onClose: () => void; setLocked: 
           {igCookies === false && (
             <CredWarn>
               No Instagram cookies set — upload your cookies.txt in{' '}
-              <span className="text-amber-300 font-medium">Settings ⚙</span> first.
+              <span className="text-status-warn-text font-medium">Settings ⚙</span> first.
             </CredWarn>
           )}
 
@@ -480,7 +480,7 @@ function InstagramTab({ onClose, setLocked }: { onClose: () => void; setLocked: 
                 value={username}
                 onChange={(e) => setUsername(e.target.value.replace('@', ''))}
                 placeholder="your_username"
-                className="w-full bg-bg-dark border border-border focus:border-orange/50 rounded-pill pl-8 pr-4 py-2 text-sm text-ink placeholder-ink-subtle outline-none transition-colors"
+                className="w-full bg-bg-dark border border-border focus:border-emerald focus:ring-2 focus:ring-emerald/15 rounded-pill pl-8 pr-4 py-2 text-sm text-ink placeholder-ink-subtle outline-none transition-colors"
                 required
                 autoFocus
               />
@@ -495,12 +495,12 @@ function InstagramTab({ onClose, setLocked }: { onClose: () => void; setLocked: 
           </form>
 
           {fetching && (
-            <p className="text-xs text-amber-400/80 text-center border border-amber-700/40 bg-amber-950/20 rounded px-3 py-2">
+            <p className="text-xs text-status-warn-text text-center border border-status-warn-border bg-status-warn-bg rounded px-3 py-2">
               Scanning saved posts… keep this open
             </p>
           )}
           {fetchError && (
-            <div className="border border-red-900/50 bg-red-950/20 rounded px-3 py-2 text-sm text-red-400">{fetchError}</div>
+            <div className="border border-status-crit-border bg-status-crit-bg rounded px-3 py-2 text-sm text-status-crit-text">{fetchError}</div>
           )}
 
           {urls !== null && urls.length === 0 && (
@@ -543,9 +543,9 @@ export function IngestModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/60" onClick={close} />
+      <div className="absolute inset-0 bg-ink/25 backdrop-blur-badge" onClick={close} />
 
-      <div className="relative bg-bg-card border border-border rounded w-full max-w-md">
+      <div className="relative bg-bg-card border border-border rounded-2xl shadow-pop w-full max-w-md">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <div>

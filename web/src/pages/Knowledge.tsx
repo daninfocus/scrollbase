@@ -12,6 +12,7 @@ import {
 } from '../api'
 import { CATEGORY_MAP } from '../types'
 import type { KnowledgePage, KnowledgePageSummary } from '../types'
+import { Avatar, Chip } from '../components/ui'
 
 // ── Generate dialog ──────────────────────────────────────────────────────────
 
@@ -60,10 +61,10 @@ function GenerateDialog({
   const isFailed = statusData?.status === 'failed'
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="bg-bg-card border border-border rounded-2xl w-full max-w-md p-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/25 backdrop-blur-badge p-4">
+      <div className="bg-bg-card border border-border rounded-2xl shadow-pop w-full max-w-md p-6">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="font-medium text-ink">Generate knowledge page</h3>
+          <h3 className="font-semibold text-ink">Generate knowledge page</h3>
           <button onClick={onClose} className="text-ink-subtle hover:text-ink transition-colors">
             <X className="w-4 h-4" />
           </button>
@@ -77,7 +78,7 @@ function GenerateDialog({
               onChange={(e) => setTopic(e.target.value)}
               placeholder="e.g. Sharpening techniques, Zone 2 training"
               disabled={isRunning}
-              className="w-full bg-bg-dark border border-border focus:border-orange/60 rounded-lg px-3 py-2 text-sm text-ink placeholder-ink-subtle outline-none transition-colors disabled:opacity-50"
+              className="w-full bg-bg-dark border border-border focus:border-emerald focus:ring-2 focus:ring-emerald/15 rounded-lg px-3 py-2 text-sm text-ink placeholder-ink-subtle outline-none transition-all disabled:opacity-50"
             />
           </div>
 
@@ -97,13 +98,14 @@ function GenerateDialog({
           </div>
 
           {isRunning && !isFailed && (
-            <p className="text-xs text-orange animate-pulse">
+            <p className="flex items-center gap-2 text-xs text-emerald bg-emerald-soft rounded-lg px-3 py-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald animate-pulse" />
               Generating… this may take 30–60 seconds
             </p>
           )}
 
           {isFailed && (
-            <p className="text-xs text-red-400 bg-red-900/20 border border-red-900/40 rounded-lg p-2">
+            <p className="text-xs text-status-crit-text bg-status-crit-bg border border-status-crit-border rounded-lg p-2">
               {statusData?.error ?? 'Generation failed. Try again.'}
             </p>
           )}
@@ -111,14 +113,14 @@ function GenerateDialog({
           <div className="flex gap-3 pt-2">
             <button
               onClick={onClose}
-              className="flex-1 bg-bg-dark hover:bg-white/5 text-ink-muted text-sm py-2 rounded-lg border border-border transition-colors"
+              className="flex-1 bg-bg-dark hover:bg-bg-footer text-ink-muted text-sm py-2 rounded-lg border border-border transition-colors"
             >
               Cancel
             </button>
             <button
               onClick={() => { setPollingId(null); mutate() }}
               disabled={!topic.trim() || isRunning}
-              className="flex-1 bg-orange hover:bg-orange-light disabled:opacity-50 text-white text-sm py-2 rounded-lg transition-colors"
+              className="btn-primary flex-1 text-sm py-2 font-semibold"
             >
               {isRunning ? 'Generating…' : isFailed ? 'Retry' : 'Generate'}
             </button>
@@ -150,12 +152,12 @@ function PageView({ summary, onClose }: { summary: KnowledgePageSummary; onClose
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-bg overflow-y-auto">
       {/* Header */}
-      <div className="sticky top-0 bg-bg/90 backdrop-blur-nav border-b border-border px-4 sm:px-6 py-4 flex items-center gap-4">
+      <div className="sticky top-0 bg-bg-card/90 backdrop-blur-nav border-b border-border px-4 sm:px-6 py-4 flex items-center gap-4">
         <button onClick={onClose} className="text-ink-subtle hover:text-ink transition-colors">
           <X className="w-5 h-5" />
         </button>
         <div className="flex-1 min-w-0">
-          <h2 className="font-medium text-ink truncate">{summary.topic}</h2>
+          <h2 className="font-semibold text-ink truncate">{summary.topic}</h2>
           <p className="text-xs text-ink-subtle">
             {summary.reel_count} source{summary.reel_count !== 1 ? 's' : ''} ·{' '}
             {new Date(summary.updated_at).toLocaleDateString()}
@@ -208,14 +210,14 @@ export function Knowledge() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h2 className="font-display text-2xl font-light text-ink mb-1">Knowledge base</h2>
-          <p className="text-ink-subtle text-sm">AI-generated summaries synthesised from your saved content.</p>
+          <h2 className="text-2xl font-semibold text-ink tracking-tight mb-1">Knowledge base</h2>
+          <p className="text-ink-muted text-sm">AI-generated summaries synthesised from your saved content.</p>
         </div>
         <button
           onClick={() => setShowGenerate(true)}
-          className="flex items-center gap-2 bg-orange hover:bg-orange-light text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+          className="btn-primary flex items-center gap-2 px-4 py-2 text-sm font-semibold"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="w-4 h-4" strokeWidth={2.5} />
           Generate page
         </button>
       </div>
@@ -230,15 +232,15 @@ export function Knowledge() {
           ))}
         </div>
       ) : pages.length === 0 ? (
-        <div className="text-center py-24">
+        <div className="text-center py-24 border border-dashed border-border rounded-2xl bg-bg-card/50">
           <BookOpen className="w-12 h-12 text-ink-faint mx-auto mb-4" />
-          <p className="text-ink-subtle text-lg mb-2">No knowledge pages yet</p>
-          <p className="text-ink-subtle/60 text-sm mb-4">
+          <p className="text-ink-body text-lg font-medium mb-2">No knowledge pages yet</p>
+          <p className="text-ink-subtle text-sm mb-4">
             Generate a page to synthesise what you've learned on a topic.
           </p>
           <button
             onClick={() => setShowGenerate(true)}
-            className="text-orange hover:text-orange-light text-sm underline transition-colors"
+            className="text-emerald hover:text-emerald-light text-sm font-medium underline underline-offset-2 transition-colors"
           >
             Generate your first page →
           </button>
@@ -251,20 +253,16 @@ export function Knowledge() {
               <button
                 key={page.id}
                 onClick={() => setViewing(page)}
-                className="text-left bg-bg-card hover:bg-white/5 border border-border hover:border-border-md rounded-xl p-5 transition-colors group"
+                className="text-left bg-bg-card hover:shadow-card-hover hover:-translate-y-0.5 border border-border hover:border-emerald/40 rounded-2xl shadow-card p-5 transition-all group"
               >
-                <h3 className="font-medium text-ink mb-2 line-clamp-2 group-hover:text-orange transition-colors">
-                  {page.topic}
-                </h3>
+                <div className="flex items-start gap-3 mb-3">
+                  <Avatar seed={page.topic} label={cat?.icon ?? '📄'} size={34} />
+                  <h3 className="font-semibold text-ink line-clamp-2 group-hover:text-emerald transition-colors pt-0.5">
+                    {page.topic}
+                  </h3>
+                </div>
                 <div className="flex items-center gap-2 flex-wrap text-xs text-ink-subtle">
-                  {cat && (
-                    <span
-                      className="px-2 py-0.5 rounded-full text-white font-medium"
-                      style={{ backgroundColor: cat.colour }}
-                    >
-                      {cat.icon} {cat.name}
-                    </span>
-                  )}
+                  {cat && <Chip accent="emerald">{cat.icon} {cat.name}</Chip>}
                   <span>{page.reel_count} source{page.reel_count !== 1 ? 's' : ''}</span>
                   <span>·</span>
                   <span>{new Date(page.updated_at).toLocaleDateString()}</span>

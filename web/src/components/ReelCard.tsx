@@ -2,6 +2,11 @@ import { useEffect, useState } from 'react'
 import { fetchThumbnailBlob } from '../api'
 import { CATEGORY_MAP, SOURCE_TYPE_MAP } from '../types'
 import type { Reel, SourceType } from '../types'
+import { Chip, type Accent } from './ui'
+
+const SOURCE_ACCENT: Record<SourceType, Accent> = {
+  reel: 'violet', youtube: 'orange', article: 'sky', tweet_thread: 'neutral', reddit: 'orange',
+}
 
 function useThumbnail(reelId: string, hasThumbnail: boolean): string | null {
   const [src, setSrc] = useState<string | null>(null)
@@ -36,51 +41,46 @@ export function ReelCard({ reel, onClick }: { reel: Reel; onClick: () => void })
   return (
     <button
       onClick={onClick}
-      className="group text-left bg-bg-card border border-border hover:border-border-md transition-all duration-150 overflow-hidden w-full flex flex-col"
+      className="group text-left bg-bg-card border border-border rounded-2xl shadow-card hover:shadow-card-hover hover:-translate-y-0.5 transition-all duration-200 overflow-hidden w-full flex flex-col"
     >
       {/* Thumbnail */}
-      <div className={`${aspectClass(effectiveType)} bg-bg relative overflow-hidden`}>
+      <div className={`${aspectClass(effectiveType)} bg-bg-dark relative overflow-hidden`}>
         {thumbSrc ? (
           <img
             src={thumbSrc}
             alt={reel.title ?? 'Content'}
-            className="w-full h-full object-cover object-top opacity-90 group-hover:opacity-100 transition-opacity"
+            className="w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-300"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-2xl bg-bg">
+          <div className="w-full h-full flex items-center justify-center text-2xl bg-bg-dark">
             {cat?.icon ?? src.icon}
           </div>
         )}
 
-        {/* Source badge */}
         {effectiveType !== 'reel' && (
-          <span
-            className="absolute top-2 left-2 text-[10px] font-medium text-white px-2 py-0.5 rounded-full"
-            style={{ backgroundColor: src.colour }}
-          >
-            {src.label}
+          <span className="absolute top-2 left-2">
+            <Chip accent={SOURCE_ACCENT[effectiveType]} className="!bg-bg-card/90 backdrop-blur-badge shadow-sm">
+              {src.icon} {src.label}
+            </Chip>
           </span>
         )}
 
-        {/* Duration */}
         {reel.duration_seconds && (
-          <span className="absolute bottom-2 right-2 bg-bg/80 text-ink text-[10px] font-medium px-2 py-0.5 rounded-full tabular-nums backdrop-blur-sm">
+          <span className="absolute bottom-2 right-2 bg-bg-card/90 text-ink text-[10px] font-semibold px-2 py-0.5 rounded-pill tabular-nums backdrop-blur-badge shadow-sm">
             {formatDuration(reel.duration_seconds)}
           </span>
         )}
 
-        {/* Word count */}
         {reel.word_count && !reel.duration_seconds && (
-          <span className="absolute bottom-2 right-2 bg-bg/80 text-ink-subtle text-[10px] px-2 py-0.5 rounded-full tabular-nums backdrop-blur-sm">
+          <span className="absolute bottom-2 right-2 bg-bg-card/90 text-ink-muted text-[10px] px-2 py-0.5 rounded-pill tabular-nums backdrop-blur-badge shadow-sm">
             {reel.word_count.toLocaleString()}w
           </span>
         )}
 
-        {/* Processing overlay */}
         {processing && (
-          <div className="absolute inset-0 bg-bg/70 flex flex-col items-center justify-center gap-2">
-            <div className="w-5 h-5 border-2 border-orange border-t-transparent rounded-full animate-spin" />
-            <span className="text-[10px] text-ink-muted">processing</span>
+          <div className="absolute inset-0 bg-bg-card/70 backdrop-blur-badge flex flex-col items-center justify-center gap-2">
+            <div className="w-5 h-5 border-2 border-emerald border-t-transparent rounded-full animate-spin" />
+            <span className="text-[10px] font-medium text-ink-muted">processing</span>
           </div>
         )}
       </div>
@@ -91,23 +91,12 @@ export function ReelCard({ reel, onClick }: { reel: Reel; onClick: () => void })
           {reel.title ?? reel.url ?? 'Untitled'}
         </p>
 
-        {reel.author && (
-          <p className="text-xs text-ink-subtle truncate">{reel.author}</p>
-        )}
+        {reel.author && <p className="text-xs text-ink-subtle truncate">{reel.author}</p>}
 
         <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-          {cat && (
-            <span
-              className="text-[10px] font-medium px-2 py-0.5 text-white rounded-full"
-              style={{ backgroundColor: cat.colour }}
-            >
-              {cat.name}
-            </span>
-          )}
+          {cat && <Chip accent="emerald">{cat.name}</Chip>}
           {reel.tags.slice(0, 2).map((tag) => (
-            <span key={tag} className="text-[10px] text-ink-subtle border border-border px-2 py-0.5 rounded-full">
-              {tag}
-            </span>
+            <Chip key={tag} accent="neutral">{tag}</Chip>
           ))}
           {reel.tags.length > 2 && (
             <span className="text-[10px] text-ink-faint">+{reel.tags.length - 2}</span>
