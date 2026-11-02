@@ -108,35 +108,18 @@ Copy `.env.example` to `.env` and edit it. All variables except `ANTHROPIC_API_K
 
 ### Cookies (optional)
 
-Cookies let Scrollbase download content that requires a logged-in account (private Instagram, age-gated TikTok, Twitter/X media, etc).
+Some downloads need a logged-in session. If one fails without them, point these at
+cookies exported from your own browser session:
 
-#### Instagram / TikTok
+| Variable | Description |
+|---|---|
+| `INSTAGRAM_COOKIES` | Container path to a Netscape-format `cookies.txt`, mounted into the `api` and `worker` services |
+| `TIKTOK_COOKIES` | As above, for TikTok |
+| `TWITTER_COOKIES` | Cookie string for Twitter/X |
 
-1. Install a browser extension that exports Netscape-format `cookies.txt` (e.g. "Get cookies.txt LOCALLY").
-2. Log in to Instagram or TikTok in your browser, then export cookies to a file.
-3. Place the file next to `docker-compose.yml`, e.g. `cookies/instagram.txt`.
-4. Mount it in `docker-compose.yml` under the `api` and `worker` services:
-   ```yaml
-   volumes:
-     - ./cookies/instagram.txt:/cookies/instagram.txt
-   ```
-5. Set the path in `.env`:
-   ```
-   INSTAGRAM_COOKIES=/cookies/instagram.txt
-   TIKTOK_COOKIES=/cookies/tiktok.txt
-   ```
-
-#### Twitter / X
-
-No file needed — paste your browser cookie string directly into `.env`:
-
-1. Open Twitter/X in Chrome and log in.
-2. Open DevTools → **Application** → **Cookies** → `https://twitter.com`.
-3. Copy the values of `auth_token` and `ct0`.
-4. Set in `.env`:
-   ```
-   TWITTER_COOKIES=auth_token=abc123; ct0=xyz789
-   ```
+Leave all three blank unless you need them. These are credentials for your own
+accounts: treat them like passwords, keep them out of the repository, and don't
+mount them into an instance other people can reach.
 
 ### CORS
 
