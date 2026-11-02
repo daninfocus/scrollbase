@@ -449,4 +449,4 @@ Database migrations run automatically on API startup.
 ## Licence
 
 AGPL-3.0 — see [LICENSE](LICENSE).  
-Commercial hosting requires a separate licence — contact [email protected].
+No additional restrictions apply. As sole copyright holder I also offer alternative commercial licences for anyone who cannot comply with AGPL-3.0 — contact [email protected].
