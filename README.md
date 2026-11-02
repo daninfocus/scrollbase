@@ -420,6 +420,12 @@ Database migrations run automatically on API startup.
 
 ---
 
+## Roadmap
+
+What's being worked on and what's planned next: [ROADMAP.md](ROADMAP.md).
+
+---
+
 ## Contributing
 
 1. Fork the repo and create a feature branch.
