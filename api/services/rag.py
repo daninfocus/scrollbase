@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 
 _ANSWER_MODEL = "claude-haiku-4-5-20251001"
 
-_ANSWER_SYSTEM = """You are a personal knowledge assistant. The user has saved content from videos, articles, threads, and social media. Answer questions using ONLY the provided context from their saved content.
+_ANSWER_SYSTEM = """You are a personal knowledge assistant. The user has saved Instagram reels and posts. Answer questions using ONLY the provided context from their saved content.
 
 Structure your answer based on the question type:
 - Fitness/exercise: headers per muscle group or goal, bullet exercises with sets/reps/tips if mentioned
@@ -75,7 +75,7 @@ async def ask(
         vector_rows = await conn.fetch(
             """
             SELECT rc.reel_id, rc.content, rc.chunk_index,
-                   r.title, r.url, r.source_type,
+                   r.title, r.url, r.author,
                    1 - (rc.embedding <=> $1::vector) AS similarity
             FROM reel_chunks rc
             JOIN reels r ON r.id = rc.reel_id
@@ -100,7 +100,7 @@ async def ask(
             keyword_rows = await conn.fetch(
                 f"""
                 SELECT rc.reel_id, rc.content, rc.chunk_index,
-                       r.title, r.url, r.source_type,
+                       r.title, r.url, r.author,
                        0.75::float AS similarity
                 FROM reel_chunks rc
                 JOIN reels r ON r.id = rc.reel_id
@@ -150,7 +150,7 @@ async def ask(
         }
 
     context_parts = [
-        f"[Source: {row['title'] or 'Untitled'} ({row['source_type'] or 'reel'})]\n{row['content']}"
+        f"[Source: {row['title'] or 'Untitled'} (@{row['author'] or 'unknown'})]\n{row['content']}"
         for row in selected
     ]
     context = "\n\n".join(context_parts)
@@ -174,7 +174,7 @@ async def ask(
                 "title": row["title"] or "Untitled",
                 "chunk_index": row["chunk_index"],
                 "content": row["content"][:200],
-                "source_type": row["source_type"] or "reel",
+                "author": row["author"],
                 "score": float(row["similarity"]),
             })
             seen_ids.add(rid)

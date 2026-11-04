@@ -6,14 +6,9 @@ pydantic-settings==2.6.1
 pydantic==2.10.3
 anthropic==0.40.0
 httpx==0.28.1
-yt-dlp
-gallery-dl==1.32.0
 easyocr==1.7.2
 Pillow==11.0.0
 python-multipart==0.0.20
 faster-whisper==1.1.0
+av<14  # faster-whisper passes metadata_errors to av.open(); removed in PyAV 14
 sentence-transformers==3.3.1
-trafilatura==2.0.0
-beautifulsoup4>=4.13.0
-lxml==5.3.0
-twscrape==0.17.0

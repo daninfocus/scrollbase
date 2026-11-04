@@ -72,12 +72,12 @@ async def chunk_reel(
         async with conn.transaction():
             await conn.execute("DELETE FROM reel_chunks WHERE reel_id = $1", reel_uuid)
             rows = [
-                (reel_uuid, i, chunk, "combined", "[" + ",".join(str(x) for x in emb) + "]")
+                (reel_uuid, i, chunk, "[" + ",".join(str(x) for x in emb) + "]")
                 for i, (chunk, emb) in enumerate(zip(chunks, embeddings))
             ]
             await conn.executemany(
-                """INSERT INTO reel_chunks (reel_id, chunk_index, content, source, embedding)
-                   VALUES ($1, $2, $3, $4, $5::vector)""",
+                """INSERT INTO reel_chunks (reel_id, chunk_index, content, embedding)
+                   VALUES ($1, $2, $3, $4::vector)""",
                 rows,
             )
 

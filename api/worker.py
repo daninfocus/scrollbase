@@ -48,9 +48,9 @@ async def recover_stale_jobs(pool) -> None:
         logger.warning("Recovered %d stale job(s) stuck in processing", count)
 
 
-async def _run_with_sem(sem: asyncio.Semaphore, reel_id: str, job_id: str, url: str, pool) -> None:
+async def _run_with_sem(sem: asyncio.Semaphore, reel_id: str, job_id: str, pool) -> None:
     async with sem:
-        await run_pipeline(reel_id, job_id, url, pool)
+        await run_pipeline(reel_id, job_id, pool)
 
 
 async def run(pool) -> None:
@@ -78,20 +78,9 @@ async def run(pool) -> None:
             job_id = str(row["id"])
             reel_id = str(row["reel_id"])
 
-            async with pool.acquire() as conn:
-                reel = await conn.fetchrow(
-                    "SELECT url FROM reels WHERE id = $1", row["reel_id"]
-                )
-
-            if reel is None:
-                logger.warning("Job %s has no matching reel, skipping", job_id)
-                continue
-
             logger.info("Picked up job %s (concurrency slot %d/%d)",
                         job_id, _MAX_CONCURRENT - sem._value + 1, _MAX_CONCURRENT)
-            asyncio.create_task(
-                _run_with_sem(sem, reel_id, job_id, reel["url"], pool)
-            )
+            asyncio.create_task(_run_with_sem(sem, reel_id, job_id, pool))
 
         except Exception:
             logger.exception("Worker poll error")

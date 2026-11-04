@@ -1,89 +1,25 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html>
 <head>
   <meta charset="utf-8">
-  <link rel="stylesheet" href="popup.css">
+  <link rel="stylesheet" href="style.css">
+  <style> body { width: 300px; } </style>
 </head>
 <body>
-
-  <div id="header">
-    <span class="logo">scroll<span class="accent">base</span></span>
-    <span id="source-badge" class="badge">detecting…</span>
-  </div>
-
-  <!-- Detecting -->
-  <div data-state="loading" class="state-body">
-    <div class="spinner"></div>
-    <span class="muted">reading page…</span>
-  </div>
-
-  <!-- Not configured -->
-  <div data-state="not-configured" class="state-body" style="display:none">
-    <div class="msg">No Scrollbase instance configured.</div>
-    <button id="btn-setup" class="btn-primary">Set up Scrollbase</button>
-  </div>
-
-  <!-- Unsupported -->
-  <div data-state="unsupported" class="state-body" style="display:none">
-    <div class="msg muted">Nothing to clip here.<br>Open an article, tweet, reel, or video.</div>
-  </div>
-
-  <!-- Ready — text only -->
-  <div data-state="ready-text" class="state-body" style="display:none">
-    <div class="field-label">Title</div>
-    <div class="field-value" id="preview-title"></div>
-    <div class="field-label">Preview</div>
-    <div class="field-value" id="preview-body"></div>
-    <div class="word-count" id="word-count"></div>
-    <button id="btn-save-text" class="btn-primary">Save to Scrollbase</button>
-  </div>
-
-  <!-- Ready — video (audio capture available) -->
-  <div data-state="ready-video" class="state-body" style="display:none">
-    <div class="field-label">Title</div>
-    <div class="field-value" id="preview-title-v"></div>
-    <div class="msg muted" style="margin-bottom:12px">Audio will be transcribed by Whisper on your Scrollbase instance.</div>
-    <button id="btn-record" class="btn-primary">Record while watching</button>
-    <button id="btn-save-text-only" class="btn-secondary" style="margin-top:6px">Save text only</button>
-  </div>
-
-  <!-- Recording -->
-  <div data-state="recording" class="state-body" style="display:none">
-    <div class="rec-row">
-      <span class="rec-dot"></span>
-      <span id="rec-time" class="rec-time">00:00</span>
-      <span class="rec-label">recording</span>
+  <header><span class="logo">scroll<span class="accent">base</span></span></header>
+  <main>
+    <button id="open-sync">Sync saved posts</button>
+    <label>Scrollbase URL
+      <input id="url" placeholder="http://192.168.1.10:8080">
+    </label>
+    <label>API key (if set on the server)
+      <input id="key" type="password">
+    </label>
+    <div class="row">
+      <button id="save" class="secondary">Save &amp; test</button>
+      <span id="msg" class="muted"></span>
     </div>
-    <div id="rec-warning" class="warning" style="display:none">⚠ Recording stops at 5:00</div>
-    <div class="msg muted" style="margin:10px 0">Switch to the tab and watch. Come back here when done.</div>
-    <button id="btn-done" class="btn-primary">Done — send to Scrollbase</button>
-    <button id="btn-save-text-only-rec" class="btn-secondary" style="margin-top:6px">Discard audio, save text only</button>
-  </div>
-
-  <!-- Sending -->
-  <div data-state="sending" class="state-body" style="display:none">
-    <div class="spinner"></div>
-    <span class="muted">Sending to Scrollbase…</span>
-  </div>
-
-  <!-- Success -->
-  <div data-state="success" class="state-body" style="display:none">
-    <div class="success-mark">▪</div>
-    <div class="success-label">Saved</div>
-    <div class="success-title" id="success-title"></div>
-    <div class="muted" style="font-size:9px;margin-top:4px">Processing in background — check your library shortly.</div>
-  </div>
-
-  <!-- Error -->
-  <div data-state="error" class="state-body" style="display:none">
-    <div class="error-msg" id="error-msg"></div>
-    <button id="btn-re-extract" class="btn-primary"  style="display:none;margin-top:10px">Try again</button>
-    <button id="btn-retry"      class="btn-primary"  style="display:none;margin-top:10px">Retry send</button>
-    <button id="btn-open-options" class="btn-secondary" style="margin-top:6px">Open settings</button>
-  </div>
-
-  <button id="settings-toggle">⚙ settings</button>
-
+  </main>
   <script type="module" src="popup.js"></script>
 </body>
 </html>

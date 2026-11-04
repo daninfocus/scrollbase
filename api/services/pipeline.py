@@ -1,25 +1,26 @@
-﻿from __future__ import annotations
+"""
+Processing pipeline for one uploaded Instagram post.
 
-import json
+Media arrives already on disk (see routers/ingest.py), so the steps are:
+  OCR (video frames + images) → transcribe videos → categorise → chunk/embed → clean up.
+
+Each step stores its output on the reel row and is skipped when that output
+already exists, so a job restarted after a worker crash resumes where it stopped.
+"""
+from __future__ import annotations
+
 import logging
+import shutil
 import uuid
-from pathlib import Path
 
 import asyncpg
 
-from config import settings
-from services import categoriser, chunker, downloader, embedder, enricher, extractor, ocr, transcriber
-from services.ingesters import article, reddit, twitter, youtube
-from services.url_router import detect_source_type
+from config import media_dir, settings
+from services import categoriser, chunker, enricher, extractor, ocr, transcriber
 
 logger = logging.getLogger(__name__)
 
-_VIDEO_EXTS = {".mp4", ".webm", ".mkv", ".avi", ".mov"}
-_THUMB_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
-_VALID_CATEGORIES = {
-    "Cooking", "Woodworking", "Wildlife", "Language",
-    "Tech", "Fitness", "Music", "Other",
-}
+_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 
 
 async def _set_job_status(
@@ -32,37 +33,26 @@ async def _set_job_status(
         )
 
 
-# ── Shared: categorise + tag + embed + chunk ──────────────────────────────────
+def index_text(caption: str | None, transcript: str | None, ocr_text: str | None) -> str:
+    """Text that gets chunked and embedded. Caption is included so silent reels
+    and photos with no on-screen text are still searchable."""
+    return "\n\n".join(t.strip() for t in (caption, transcript, ocr_text) if t and t.strip())
 
-async def _categorise_and_save(
-    reel_uuid: uuid.UUID,
-    body_text: str,
-    url: str,
-    ocr_text: str,
-    pool: asyncpg.Pool,
-) -> dict:
-    meta = await categoriser.categorise(body_text, ocr_text, url, settings.anthropic_api_key)
-    category = meta.get("category", "Other")
-    if category not in _VALID_CATEGORIES:
-        category = "Other"
 
-    entities = meta.get("entities", [])
-    recipe = meta.get("recipe")
-
+async def _categorise_and_save(reel: asyncpg.Record, transcript: str, ocr_text: str, pool) -> dict:
+    meta = await categoriser.categorise(
+        reel["caption"] or "", transcript, ocr_text, settings.anthropic_api_key
+    )
     async with pool.acquire() as conn:
         category_id = await conn.fetchval(
-            "SELECT id FROM categories WHERE name = $1", category
-        )
+            "SELECT id FROM categories WHERE name = $1", meta.get("category")
+        ) or await conn.fetchval("SELECT id FROM categories WHERE name = 'Other'")
         await conn.execute(
-            """UPDATE reels SET
-                   title = COALESCE($2, title), summary = $3, language = $4,
-                   category_id = $5, entities = $6::jsonb, recipe = $7::jsonb
+            """UPDATE reels SET title = $2, summary = $3, language = $4,
+                   category_id = $5, entities = $6, recipe = $7, guide = $8
                WHERE id = $1""",
-            reel_uuid,
-            meta.get("title"), meta.get("summary"), meta.get("language"),
-            category_id,
-            json.dumps(entities),
-            json.dumps(recipe) if recipe is not None else None,
+            reel["id"], meta.get("title"), meta.get("summary"), meta.get("language"),
+            category_id, meta.get("entities", []), meta.get("recipe"), meta.get("guide"),
         )
         for tag_name in meta.get("tags", []):
             tag_id = await conn.fetchval(
@@ -72,309 +62,80 @@ async def _categorise_and_save(
             )
             await conn.execute(
                 "INSERT INTO reel_tags (reel_id, tag_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
-                reel_uuid, tag_id,
+                reel["id"], tag_id,
             )
+    await enricher.enrich(reel["id"], meta.get("entities", []), pool)
     return meta
 
 
-async def _embed_and_chunk(
-    reel_uuid: uuid.UUID,
-    body_text: str,
-    title: str,
-    summary: str,
-    pool: asyncpg.Pool,
-) -> None:
-    embed_text = f"{title} {summary} {body_text[:500]}"
-    vector = await embedder.embed(embed_text)
-    vec_str = "[" + ",".join(str(x) for x in vector) + "]"
+async def _process(reel_uuid: uuid.UUID, job_id: str, pool: asyncpg.Pool) -> None:
     async with pool.acquire() as conn:
-        await conn.execute(
-            """INSERT INTO reel_embeddings (reel_id, embedding) VALUES ($1, $2::vector)
-               ON CONFLICT (reel_id) DO UPDATE SET embedding = EXCLUDED.embedding""",
-            reel_uuid, vec_str,
-        )
-    await chunker.chunk_reel(str(reel_uuid), body_text, pool, title=title, summary=summary)
+        reel = await conn.fetchrow("SELECT * FROM reels WHERE id = $1", reel_uuid)
 
+    folder = media_dir(reel_uuid)
+    files = sorted(f for f in folder.iterdir() if f.is_file() and f.stem != "thumb") if folder.exists() else []
+    videos = [f for f in files if f.suffix == ".mp4"]
+    images = [f for f in files if f.suffix in _IMAGE_EXTS]
 
-# ── Non-reel content pipeline ─────────────────────────────────────────────────
+    # ── 1. OCR ────────────────────────────────────────────────────────────────
+    ocr_text = reel["ocr_text"]
+    if ocr_text is None:
+        if not files:
+            raise RuntimeError(f"No media on disk for {reel['shortcode']} — re-sync to upload it again")
+        logger.info("[job:%s] OCR on %d video(s), %d image(s)", job_id, len(videos), len(images))
+        frames = list(images)
+        for i, video in enumerate(videos):
+            frames += await extractor.extract_frames(video, folder / f"frames_{i:02d}")
+        ocr_text = await ocr.extract_text(frames)
+        async with pool.acquire() as conn:
+            await conn.execute("UPDATE reels SET ocr_text = $2 WHERE id = $1", reel_uuid, ocr_text)
 
-async def _content_pipeline(
-    reel_id: str,
-    reel_uuid: uuid.UUID,
-    job_id: str,
-    url: str,
-    source_type: str,
-    pool: asyncpg.Pool,
-) -> None:
-    # Read any pre-stored metadata (e.g. transcription_mode for YouTube)
-    async with pool.acquire() as conn:
-        meta_raw = await conn.fetchval("SELECT metadata FROM reels WHERE id = $1", reel_uuid)
-    stored_meta = json.loads(meta_raw) if meta_raw else {}
-
-    logger.info("[job:%s] Ingesting %s as %s", job_id, url, source_type)
-
-    if stored_meta.get("direct_ingest"):
-        bt = stored_meta["body_text"]
-        data = {
-            "body_text": bt,
-            "title": stored_meta.get("title") or "",
-            "author": stored_meta.get("author") or "",
-            "published_at": None,
-            "thumbnail_path": None,
-            "word_count": len(bt.split()),
-            "metadata": {},
-        }
-        logger.info("[job:%s] Direct ingest — skipping scraper (%d words)", job_id, data["word_count"])
-    elif stored_meta.get("content_ingest"):
-        reel_dir = Path(settings.data_dir) / "videos" / reel_id
-        body_text = stored_meta.get("body_text") or ""
-
-        for ext in ("webm", "wav", "mp3"):
-            audio_path = reel_dir / f"audio.{ext}"
-            if audio_path.exists():
-                logger.info("[job:%s] Transcribing extension audio (%s)", job_id, audio_path.name)
-                transcript = await transcriber.transcribe_audio(audio_path)
-                if transcript:
-                    body_text = (body_text + "\n\n" + transcript).strip() if body_text else transcript
-                audio_path.unlink(missing_ok=True)
-                break
-
-        thumb_path = None
-        if stored_meta.get("thumbnail_url"):
-            try:
-                import httpx
-                reel_dir.mkdir(parents=True, exist_ok=True)
-                thumb_file = reel_dir / "thumb.jpg"
-                async with httpx.AsyncClient(timeout=10) as client:
-                    resp = await client.get(stored_meta["thumbnail_url"])
-                if resp.status_code == 200:
-                    thumb_file.write_bytes(resp.content)
-                    thumb_path = thumb_file
-                    logger.info("[job:%s] Saved thumbnail (%d bytes)", job_id, len(resp.content))
-            except Exception as exc:
-                logger.warning("[job:%s] Thumbnail download failed: %s", job_id, exc)
-
-        data = {
-            "body_text": body_text,
-            "title": stored_meta.get("title") or "",
-            "author": stored_meta.get("author") or "",
-            "published_at": None,
-            "thumbnail_path": str(thumb_path) if thumb_path else None,
-            "word_count": len(body_text.split()),
-            "metadata": {},
-        }
-        logger.info("[job:%s] Content ingest — %d words", job_id, data["word_count"])
-    elif source_type == "youtube":
-        t_mode = stored_meta.get("transcription_mode", "auto")
-        data = await youtube.ingest(url, reel_id, t_mode)
-    elif source_type == "article":
-        data = await article.ingest(url, reel_id)
-    elif source_type == "tweet_thread":
-        data = await twitter.ingest(url, reel_id)
-    elif source_type == "reddit":
-        data = await reddit.ingest(url, reel_id)
-    else:
-        raise ValueError(f"Unknown source_type: {source_type}")
-
-    body_text = data["body_text"]
-
-    async with pool.acquire() as conn:
-        await conn.execute(
-            """UPDATE reels SET
-                   source_type = $2, title = $3, author = $4, published_at = $5,
-                   word_count = $6, thumbnail_path = $7,
-                   metadata = $8::jsonb, transcript = $9, processed_at = NOW()
-               WHERE id = $1""",
-            reel_uuid, source_type,
-            data.get("title"), data.get("author"), data.get("published_at"),
-            data.get("word_count"), data.get("thumbnail_path"),
-            json.dumps(data.get("metadata", {})),
-            body_text,
-        )
-
-    meta = await _categorise_and_save(reel_uuid, body_text, url, "", pool)
-    await enricher.enrich(reel_uuid, meta.get("entities", []), pool)
-    await _embed_and_chunk(
-        reel_uuid, body_text,
-        meta.get("title") or data.get("title") or "",
-        meta.get("summary") or "",
-        pool,
-    )
-    logger.info("[job:%s] Content pipeline complete (%d words)", job_id, data.get("word_count", 0))
-
-
-# ── Reel pipeline (existing logic, unchanged) ─────────────────────────────────
-
-async def _reel_pipeline(
-    reel_id: str,
-    reel_uuid: uuid.UUID,
-    job_id: str,
-    url: str,
-    pool: asyncpg.Pool,
-    source_type: str = "reel",
-) -> None:
-    output_dir = Path(settings.data_dir) / "videos" / reel_id
-    frames_dir = output_dir / "frames"
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    async with pool.acquire() as conn:
-        state = await conn.fetchrow(
-            """SELECT ocr_text, transcript, title, summary, language,
-                      video_path, thumbnail_path, entities, recipe
-               FROM reels WHERE id = $1""",
-            reel_uuid,
-        )
-        has_embedding = (
-            await conn.fetchval(
-                "SELECT 1 FROM reel_embeddings WHERE reel_id = $1", reel_uuid
-            )
-        ) is not None
-
-    # ── 1. Download ───────────────────────────────────────────────────────────
-    video_path = (
-        next((f for f in output_dir.iterdir() if f.suffix in _VIDEO_EXTS), None)
-        if output_dir.exists() else None
-    )
-    thumb_path = (
-        next((f for f in output_dir.iterdir() if f.suffix in _THUMB_EXTS), None)
-        if output_dir.exists() else None
-    )
-
-    if video_path is None:
-        logger.info("[job:%s] Downloading", job_id)
-        cookies = settings.tiktok_cookies if source_type == "tiktok" else settings.instagram_cookies
-        video_path, thumb_path, canonical_url = await downloader.download(
-            url, output_dir, cookies
-        )
-        if canonical_url != url:
-            async with pool.acquire() as conn:
-                await conn.execute(
-                    "UPDATE reels SET url = $2 WHERE id = $1", reel_uuid, canonical_url
-                )
-    else:
-        canonical_url = url
-        logger.info("[job:%s] Skipping download (video on disk)", job_id)
-
-    # ── 2. Extract frames ─────────────────────────────────────────────────────
-    existing_frames = sorted(frames_dir.glob("frame_*.jpg")) if frames_dir.exists() else []
-    if existing_frames:
-        frame_paths = existing_frames
-        logger.info("[job:%s] Skipping frame extraction (%d on disk)", job_id, len(frame_paths))
-    else:
-        logger.info("[job:%s] Extracting frames", job_id)
-        frame_paths = await extractor.extract_frames(video_path, frames_dir)
-
-    duration = await extractor.get_duration(video_path)
-
-    # ── 3. OCR ────────────────────────────────────────────────────────────────
-    if state["ocr_text"] is not None:
-        ocr_text = state["ocr_text"]
-        logger.info("[job:%s] Skipping OCR (already in DB)", job_id)
-    else:
-        logger.info("[job:%s] Running OCR", job_id)
-        ocr_text = await ocr.extract_text(frame_paths)
+    # ── 2. Transcribe ─────────────────────────────────────────────────────────
+    transcript = reel["transcript"]
+    if transcript is None:
+        logger.info("[job:%s] Transcribing %d video(s)", job_id, len(videos))
+        parts = [await transcriber.transcribe(v) for v in videos if await extractor.has_audio(v)]
+        transcript = "\n\n".join(p for p in parts if p)
+        duration = sum([await extractor.get_duration(v) for v in videos]) or None
         async with pool.acquire() as conn:
             await conn.execute(
-                "UPDATE reels SET ocr_text = $2 WHERE id = $1", reel_uuid, ocr_text
-            )
-
-    # ── 4. Transcribe ─────────────────────────────────────────────────────────
-    if state["transcript"] is not None:
-        transcript = state["transcript"]
-        logger.info("[job:%s] Skipping transcription (already in DB)", job_id)
-    else:
-        logger.info("[job:%s] Transcribing", job_id)
-        transcript = await transcriber.transcribe(video_path)
-        async with pool.acquire() as conn:
-            await conn.execute(
-                """UPDATE reels SET transcript = $2, duration_seconds = $3,
-                                   video_path = $4, thumbnail_path = $5
-                   WHERE id = $1""",
+                "UPDATE reels SET transcript = $2, duration_seconds = $3 WHERE id = $1",
                 reel_uuid, transcript, duration,
-                str(video_path), str(thumb_path) if thumb_path else None,
             )
 
-    # ── 5. Categorise ─────────────────────────────────────────────────────────
-    if state["title"] is not None:
-        meta = {
-            "title": state["title"], "summary": state["summary"],
-            "language": state["language"],
-            "entities": state["entities"] or [], "recipe": state["recipe"],
-        }
-        logger.info("[job:%s] Skipping categorisation (already in DB)", job_id)
-    else:
+    # ── 3. Categorise ─────────────────────────────────────────────────────────
+    if reel["title"] is None:
         logger.info("[job:%s] Categorising", job_id)
-        meta = await _categorise_and_save(reel_uuid, transcript, url, ocr_text, pool)
-        await enricher.enrich(reel_uuid, meta.get("entities", []), pool)
-        async with pool.acquire() as conn:
-            await conn.execute(
-                """UPDATE reels SET duration_seconds = $2, video_path = $3, thumbnail_path = $4
-                   WHERE id = $1""",
-                reel_uuid, duration,
-                str(video_path), str(thumb_path) if thumb_path else None,
-            )
-
-    # ── 6. Embed ──────────────────────────────────────────────────────────────
-    if not has_embedding:
-        logger.info("[job:%s] Embedding", job_id)
-        await _embed_and_chunk(
-            reel_uuid, transcript,
-            meta.get("title") or "", meta.get("summary") or "",
-            pool,
-        )
+        meta = await _categorise_and_save(reel, transcript, ocr_text, pool)
+        title, summary = meta.get("title") or "", meta.get("summary") or ""
     else:
-        logger.info("[job:%s] Skipping embedding (already in DB)", job_id)
-        # Still chunk if not yet chunked
-        async with pool.acquire() as conn:
-            has_chunks = await conn.fetchval(
-                "SELECT 1 FROM reel_chunks WHERE reel_id = $1", reel_uuid
-            )
-        if not has_chunks:
-            await chunker.chunk_reel(str(reel_uuid), transcript, pool)
+        title, summary = reel["title"], reel["summary"] or ""
 
-    # ── 7. Finalise ───────────────────────────────────────────────────────────
+    # ── 4. Chunk + embed (idempotent: replaces existing chunks) ───────────────
+    logger.info("[job:%s] Embedding", job_id)
+    await chunker.chunk_reel(
+        str(reel_uuid), index_text(reel["caption"], transcript, ocr_text), pool,
+        title=title, summary=summary,
+    )
+
+    # ── 5. Finalise: keep only the thumbnail ──────────────────────────────────
     async with pool.acquire() as conn:
-        await conn.execute(
-            "UPDATE reels SET processed_at = NOW(), video_path = NULL WHERE id = $1",
-            reel_uuid,
-        )
-
-    for path in [video_path, video_path.with_suffix(".wav") if video_path else None]:
-        if path and path.exists():
-            path.unlink()
-            logger.info("[job:%s] Deleted %s", job_id, path.name)
+        await conn.execute("UPDATE reels SET processed_at = NOW() WHERE id = $1", reel_uuid)
+    for f in folder.iterdir() if folder.exists() else []:
+        if f.name != "thumb.jpg":
+            shutil.rmtree(f) if f.is_dir() else f.unlink()
 
 
 # ── Entry point (called by worker) ───────────────────────────────────────────
 
-async def run_pipeline(
-    reel_id: str, job_id: str, url: str, pool: asyncpg.Pool
-) -> None:
-    reel_uuid = uuid.UUID(reel_id)
+async def run_pipeline(reel_id: str, job_id: str, pool: asyncpg.Pool) -> None:
     job_uuid = uuid.UUID(job_id)
-    source_type = detect_source_type(url)
-
-    logger.info("[job:%s] Pipeline starting for %s (type=%s)", job_id, url, source_type)
+    logger.info("[job:%s] Pipeline starting for reel %s", job_id, reel_id)
     await _set_job_status(pool, job_uuid, "processing")
-
-    # If the extension pre-sent content (with or without audio), always use the
-    # content pipeline — never attempt to download/scrape the URL.
-    async with pool.acquire() as conn:
-        meta_raw = await conn.fetchval("SELECT metadata FROM reels WHERE id = $1", reel_uuid)
-    stored_meta = json.loads(meta_raw) if meta_raw else {}
-    is_extension_ingest = stored_meta.get("content_ingest") or stored_meta.get("direct_ingest")
-
     try:
-        if is_extension_ingest:
-            await _content_pipeline(reel_id, reel_uuid, job_id, url, source_type, pool)
-        elif source_type in ("reel", "tiktok"):
-            await _reel_pipeline(reel_id, reel_uuid, job_id, url, pool, source_type=source_type)
-        else:
-            await _content_pipeline(reel_id, reel_uuid, job_id, url, source_type, pool)
-
+        await _process(uuid.UUID(reel_id), job_id, pool)
         await _set_job_status(pool, job_uuid, "done")
         logger.info("[job:%s] Pipeline complete", job_id)
-
     except Exception as exc:
         logger.exception("[job:%s] Pipeline failed: %s", job_id, exc)
         await _set_job_status(pool, job_uuid, "failed", str(exc))

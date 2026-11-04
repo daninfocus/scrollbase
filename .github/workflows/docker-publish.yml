@@ -26,8 +26,6 @@ jobs:
             context: ./api
           - service: web
             context: ./web
-          - service: bot
-            context: ./bot
 
     steps:
       - name: Checkout

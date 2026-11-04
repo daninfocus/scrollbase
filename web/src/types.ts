@@ -8,6 +8,9 @@ export interface Recipe {
   tips?: string[]
 }
 
+// Step-by-step content that isn't a recipe; steps are in the creator's own words.
+export type Guide = Pick<Recipe, 'name' | 'steps' | 'tips'>
+
 export interface Entity {
   type: 'song' | 'artist' | 'album' | 'book' | 'movie' | 'person' | 'brand' | 'other'
   name: string
@@ -34,6 +37,7 @@ export interface Reel {
   tags: string[]
   entities: Entity[]
   recipe: Recipe | null
+  guide: Guide | null
   notes: string | null
   // Phase 2
   source_type: string

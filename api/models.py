@@ -1,35 +1,30 @@
 from datetime import datetime
-from typing import Any, List, Optional
+from typing import Any, List, Literal, Optional
 from uuid import UUID
 
 from pydantic import BaseModel
 
 
-class IngestRequest(BaseModel):
-    url: str
-    transcription_mode: Optional[str] = None  # youtube: "auto" | "whisper" | "captions"
-
-
-class DirectIngestRequest(BaseModel):
-    url: str
-    title: str
-    body_text: str
-    author: str = ""
-    source_type: str = "article"
+class IngestMeta(BaseModel):
+    """Post metadata the extension reads from Instagram's saved feed."""
+    shortcode: str
+    media_type: Literal["reel", "photo", "carousel"]
+    author: Optional[str] = None
+    caption: Optional[str] = None
+    taken_at: Optional[int] = None  # unix seconds
 
 
 class IngestResponse(BaseModel):
     job_id: UUID
+    reel_id: UUID
 
 
-class BatchIngestRequest(BaseModel):
-    urls: List[str]
+class KnownRequest(BaseModel):
+    shortcodes: List[str]
 
 
-class BatchIngestResponse(BaseModel):
-    queued: int
-    skipped: int
-    job_ids: List[UUID]
+class KnownResponse(BaseModel):
+    known: List[str]
 
 
 class JobResponse(BaseModel):
@@ -43,7 +38,12 @@ class JobResponse(BaseModel):
 
 class ReelResponse(BaseModel):
     id: UUID
-    url: Optional[str] = None
+    shortcode: str
+    url: str
+    media_type: str
+    author: Optional[str] = None
+    caption: Optional[str] = None
+    taken_at: Optional[datetime] = None
     title: Optional[str] = None
     summary: Optional[str] = None
     transcript: Optional[str] = None
@@ -52,19 +52,13 @@ class ReelResponse(BaseModel):
     language: Optional[str] = None
     duration_seconds: Optional[int] = None
     thumbnail_path: Optional[str] = None
-    video_path: Optional[str] = None
     created_at: datetime
     processed_at: Optional[datetime] = None
     tags: List[str] = []
     entities: List[Any] = []
     recipe: Optional[Any] = None
+    guide: Optional[Any] = None
     notes: Optional[str] = None
-    # Phase 2
-    source_type: str = "reel"
-    metadata: Optional[Any] = None
-    author: Optional[str] = None
-    published_at: Optional[datetime] = None
-    word_count: Optional[int] = None
 
 
 class ReelUpdate(BaseModel):
@@ -72,7 +66,6 @@ class ReelUpdate(BaseModel):
     summary: Optional[str] = None
     category_id: Optional[int] = None
     notes: Optional[str] = None
-    url: Optional[str] = None
 
 
 class KnowledgePageSummary(BaseModel):
@@ -108,15 +101,3 @@ class AskResponse(BaseModel):
 class GeneratePageRequest(BaseModel):
     topic: str
     category_id: Optional[int] = None
-
-
-class ContentIngestRequest(BaseModel):
-    url: str
-    source_type: str = "article"
-    title: Optional[str] = None
-    body_text: Optional[str] = None
-    author: Optional[str] = None
-    thumbnail_url: Optional[str] = None
-    audio_base64: Optional[str] = None
-    audio_format: str = "webm"
-    metadata: dict = {}

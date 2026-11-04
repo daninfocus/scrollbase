@@ -7,8 +7,8 @@ import anthropic
 logger = logging.getLogger(__name__)
 
 _SYSTEM = """\
-You are a video content analyser. Given a transcript, OCR text from video frames, and a URL, \
-return ONLY valid JSON with these fields:
+You are an Instagram post analyser. Given the post caption, a transcript of its audio, and \
+OCR text from its frames/images (any of which may be empty), return ONLY valid JSON with these fields:
 {
   "title": "clean descriptive title",
   "summary": "2-3 sentence summary",
@@ -33,18 +33,27 @@ return ONLY valid JSON with these fields:
     "ingredients": ["quantity + ingredient, one per item"],
     "steps": ["Step written as a clear instruction, one action per step"],
     "tips": ["any extra tips or notes mentioned — omit array if none"]
+  },
+  "guide": {
+    "name": "what the steps achieve, in the post's language",
+    "steps": ["one step per item, in the creator's own words and language"],
+    "tips": ["extra advice the creator gives — omit array if none"]
   }
 }
 Set "recipe" to null if the content is not a recipe or cooking instruction.
+Set "guide" to null unless the content walks through steps (a method, routine, tutorial, \
+numbered tips) and is not a recipe. Guide steps must quote the creator's wording from the \
+transcript/caption/OCR — only drop filler words and fix obvious transcription errors; never \
+paraphrase or translate.
 Only include entities clearly identifiable from the content. Use an empty array if none found.
 Return nothing but the JSON object. No markdown, no explanation."""
 
 
-async def categorise(transcript: str, ocr_text: str, url: str, api_key: str) -> dict:
+async def categorise(caption: str, transcript: str, ocr_text: str, api_key: str) -> dict:
     client = anthropic.AsyncAnthropic(api_key=api_key)
 
     user_content = (
-        f"URL: {url}\n\n"
+        f"Caption:\n{caption[:2000]}\n\n"
         f"Transcript:\n{transcript[:4000]}\n\n"
         f"OCR text:\n{ocr_text[:2000]}"
     )

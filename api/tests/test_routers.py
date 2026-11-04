@@ -58,22 +58,25 @@ async def test_list_reels_returns_items(client, mock_conn):
     assert resp.headers["x-total-count"] == "1"
 
 
-async def test_list_reels_filters_by_source_type(client, mock_conn):
+async def test_list_reels_filters_by_media_type(client, mock_conn):
     mock_conn.fetchval.return_value = 0
     mock_conn.fetch.return_value = []
 
-    resp = await client.get("/reels?source_type=youtube")
+    resp = await client.get("/reels?media_type=photo")
     assert resp.status_code == 200
-    # source_type filter was applied — check that the fetchval call received it
+    # media_type filter was applied — check that the fetchval call received it
     call_args = mock_conn.fetchval.call_args
-    assert "youtube" in str(call_args)
+    assert "photo" in str(call_args)
 
 
 # ── GET /reels/{id} ───────────────────────────────────────────────────────────
 
 async def test_get_reel_found(client, mock_conn):
     mock_conn.fetchrow.return_value = fake_reel()
-    mock_conn.fetch.return_value = [{"name": "fitness"}, {"name": "health"}]  # tags
+    mock_conn.fetch.return_value = [  # tags
+        {"reel_id": REEL_ID, "name": "fitness"},
+        {"reel_id": REEL_ID, "name": "health"},
+    ]
 
     resp = await client.get(f"/reels/{REEL_ID}")
     assert resp.status_code == 200
@@ -154,58 +157,92 @@ async def test_thumbnail_path_traversal_rejected(client, mock_conn, tmp_path):
 
     mock_conn.fetchrow.return_value = {"thumbnail_path": str(outside_file)}
 
-    with patch("config.settings") as mock_cfg:
+    with patch("routers.reels.settings") as mock_cfg:
         mock_cfg.data_dir = str(data_dir)
         resp = await client.get(f"/reels/{REEL_ID}/thumbnail")
 
     assert resp.status_code == 403
 
 
-# ── POST /ingest ──────────────────────────────────────────────────────────────
+# ── POST /ingest (extension upload) ───────────────────────────────────────────
 
-async def test_ingest_valid_url(client, mock_conn):
-    mock_conn.fetchval.side_effect = [REEL_ID, None, JOB_ID]
+import json as _json
 
-    resp = await client.post("/ingest", json={"url": "https://www.instagram.com/reel/abc123/"})
+
+def _upload(meta: dict, files=(("files", ("00.mp4", b"mp4bytes", "video/mp4")),)):
+    return {
+        "data": {"meta": _json.dumps(meta)},
+        "files": [("thumbnail", ("thumb.jpg", b"jpg", "image/jpeg")), *files],
+    }
+
+
+_META = {"shortcode": "DcBabc123", "media_type": "reel", "author": "chef", "caption": "pasta", "taken_at": 1760000000}
+
+
+async def test_ingest_saves_media_and_queues_job(client, mock_conn, tmp_path):
+    """The pipeline only reads media from disk, so ingest must write it there before queuing."""
+    mock_conn.fetchval.side_effect = ["inserted", JOB_ID]
+
+    with patch("config.settings.data_dir", str(tmp_path)):
+        resp = await client.post("/ingest", **_upload(_META))
+
     assert resp.status_code == 202
-    assert "job_id" in resp.json()
+    assert resp.json()["job_id"] == str(JOB_ID)
+    folder = tmp_path / "media" / resp.json()["reel_id"]
+    assert (folder / "thumb.jpg").read_bytes() == b"jpg"
+    assert (folder / "00.mp4").read_bytes() == b"mp4bytes"
 
 
-async def test_ingest_rejects_non_http_scheme(client):
-    resp = await client.post("/ingest", json={"url": "ftp://example.com/video.mp4"})
+async def test_ingest_keeps_carousel_order(client, mock_conn, tmp_path):
+    """Carousel files are numbered in upload order so OCR/transcripts follow the post's order."""
+    mock_conn.fetchval.side_effect = ["inserted", JOB_ID]
+    files = (
+        ("files", ("a.jpg", b"first", "image/jpeg")),
+        ("files", ("b.mp4", b"second", "video/mp4")),
+    )
+    with patch("config.settings.data_dir", str(tmp_path)):
+        resp = await client.post("/ingest", **_upload({**_META, "media_type": "carousel"}, files))
+
+    folder = tmp_path / "media" / resp.json()["reel_id"]
+    assert (folder / "00.jpg").read_bytes() == b"first"
+    assert (folder / "01.mp4").read_bytes() == b"second"
+
+
+async def test_ingest_duplicate_returns_409_and_removes_files(client, mock_conn, tmp_path):
+    """A second upload of the same post must not leave orphaned media on disk."""
+    mock_conn.fetchval.side_effect = [None]  # ON CONFLICT DO NOTHING → no row
+
+    with patch("config.settings.data_dir", str(tmp_path)):
+        resp = await client.post("/ingest", **_upload(_META))
+
+    assert resp.status_code == 409
+    assert list((tmp_path / "media").iterdir()) == []
+
+
+async def test_ingest_rejects_unsafe_shortcode(client):
+    resp = await client.post("/ingest", **_upload({**_META, "shortcode": "../../etc"}))
     assert resp.status_code == 422
 
 
-async def test_ingest_rejects_missing_netloc(client):
-    resp = await client.post("/ingest", json={"url": "https://"})
+async def test_ingest_rejects_unknown_media_type(client):
+    resp = await client.post("/ingest", **_upload({**_META, "media_type": "story"}))
     assert resp.status_code == 422
 
 
-async def test_ingest_existing_active_job_returns_its_id(client, mock_conn):
-    existing_job = uuid.UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
-    mock_conn.fetchval.side_effect = [REEL_ID, existing_job]  # reel_id, then active job
-
-    resp = await client.post("/ingest", json={"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"})
-    assert resp.status_code == 202
-    assert resp.json()["job_id"] == str(existing_job)
+async def test_ingest_rejects_non_media_file(client):
+    resp = await client.post("/ingest", **_upload(_META, (("files", ("x.exe", b"MZ", "application/octet-stream")),)))
+    assert resp.status_code == 422
 
 
-# ── POST /ingest/batch ────────────────────────────────────────────────────────
+# ── POST /ingest/known ────────────────────────────────────────────────────────
 
-async def test_batch_ingest_skips_invalid_urls(client, mock_conn):
-    mock_conn.fetchval.side_effect = [REEL_ID, None, JOB_ID]
+async def test_known_returns_existing_shortcodes(client, mock_conn):
+    """The extension stops paging when a whole page is known, so this must be exact."""
+    mock_conn.fetch.return_value = [{"shortcode": "aaa111"}]
 
-    resp = await client.post("/ingest/batch", json={
-        "urls": [
-            "https://www.instagram.com/reel/abc123/",
-            "not-a-url",
-            "ftp://bad-scheme.com",
-        ]
-    })
-    assert resp.status_code == 202
-    body = resp.json()
-    assert body["queued"] == 1
-    assert body["skipped"] == 2
+    resp = await client.post("/ingest/known", json={"shortcodes": ["aaa111", "bbb222"]})
+    assert resp.status_code == 200
+    assert resp.json() == {"known": ["aaa111"]}
 
 
 # ── GET /jobs/{id} ────────────────────────────────────────────────────────────
@@ -270,7 +307,7 @@ async def test_knowledge_ask_returns_answer(client, mock_conn):
         "chunk_index": 0,
         "title": "Fitness tips",
         "url": "https://example.com",
-        "source_type": "reel",
+        "author": "coach",
         "similarity": 0.95,
     }
     mock_conn.fetch.return_value = [chunk]

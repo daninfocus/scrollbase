@@ -53,15 +53,6 @@ services:
       - api
     restart: unless-stopped
 
-  bot:
-    build: ./bot
-    env_file: .env
-    environment:
-      API_URL: http://api:3000
-    depends_on:
-      - api
-    restart: unless-stopped
-
   db:
     image: pgvector/pgvector:pg16
     environment:
@@ -69,7 +60,7 @@ services:
       POSTGRES_PASSWORD: scrollbase
       POSTGRES_DB: scrollbase
     volumes:
-      - scrollbase_db:/var/lib/postgresql/data
+      - scrollbase_pg:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U scrollbase"]
       interval: 5s
@@ -79,5 +70,5 @@ services:
 
 volumes:
   scrollbase_data:
-  scrollbase_db:
+  scrollbase_pg:        # Instagram-only schema (old scrollbase_db volume left untouched)
   scrollbase_models:   # caches Whisper + embedding models across restarts

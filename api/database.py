@@ -1,5 +1,7 @@
-import asyncpg
+import json
 import logging
+
+import asyncpg
 
 from config import settings
 
@@ -15,9 +17,15 @@ CREATE TABLE IF NOT EXISTS categories (
   icon TEXT DEFAULT '📁'
 );
 
+-- One row per saved Instagram post (reel, photo or carousel).
 CREATE TABLE IF NOT EXISTS reels (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  url TEXT UNIQUE,
+  shortcode TEXT UNIQUE NOT NULL,
+  url TEXT NOT NULL,
+  media_type TEXT NOT NULL,          -- reel | photo | carousel
+  author TEXT,
+  caption TEXT,
+  taken_at TIMESTAMPTZ,
   title TEXT,
   summary TEXT,
   transcript TEXT,
@@ -26,10 +34,14 @@ CREATE TABLE IF NOT EXISTS reels (
   language TEXT,
   duration_seconds INTEGER,
   thumbnail_path TEXT,
-  video_path TEXT,
+  entities JSONB,
+  recipe JSONB,
+  notes TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   processed_at TIMESTAMPTZ
 );
+
+ALTER TABLE reels ADD COLUMN IF NOT EXISTS guide JSONB;  -- non-recipe step-by-step content
 
 CREATE TABLE IF NOT EXISTS tags (
   id SERIAL PRIMARY KEY,
@@ -42,47 +54,14 @@ CREATE TABLE IF NOT EXISTS reel_tags (
   PRIMARY KEY (reel_id, tag_id)
 );
 
-CREATE TABLE IF NOT EXISTS reel_embeddings (
-  reel_id UUID PRIMARY KEY REFERENCES reels(id) ON DELETE CASCADE,
-  embedding vector({embed_dim})
-);
-
-ALTER TABLE reels ADD COLUMN IF NOT EXISTS entities JSONB;
-ALTER TABLE reels ADD COLUMN IF NOT EXISTS recipe JSONB;
-ALTER TABLE reels ADD COLUMN IF NOT EXISTS notes TEXT;
-
--- Phase 2: multi-source ingestion
-ALTER TABLE reels ADD COLUMN IF NOT EXISTS source_type TEXT DEFAULT 'reel';
-ALTER TABLE reels ADD COLUMN IF NOT EXISTS metadata JSONB DEFAULT '{{}}';
-ALTER TABLE reels ADD COLUMN IF NOT EXISTS author TEXT;
-ALTER TABLE reels ADD COLUMN IF NOT EXISTS published_at TIMESTAMPTZ;
-ALTER TABLE reels ADD COLUMN IF NOT EXISTS word_count INTEGER;
-
-CREATE INDEX IF NOT EXISTS reels_source_type_idx ON reels(source_type);
-
--- Phase 2: RAG chunks (sentence-transformers, same model as reel_embeddings)
+-- Single embedding store: used by both /search and RAG.
 CREATE TABLE IF NOT EXISTS reel_chunks (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   reel_id UUID REFERENCES reels(id) ON DELETE CASCADE,
   chunk_index INTEGER NOT NULL,
   content TEXT NOT NULL,
-  source TEXT NOT NULL,
   embedding vector({embed_dim})
 );
-
--- Resize embedding column if it was created with a different dimension (e.g. old 1536-dim OpenAI)
-DO $$
-DECLARE cur_dim INT;
-BEGIN
-  SELECT a.atttypmod INTO cur_dim
-  FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
-  WHERE c.relname = 'reel_chunks' AND a.attname = 'embedding' AND a.attnum > 0;
-  IF cur_dim IS NOT NULL AND cur_dim != {embed_dim} THEN
-    ALTER TABLE reel_chunks DROP COLUMN embedding;
-    ALTER TABLE reel_chunks ADD COLUMN embedding vector({embed_dim});
-    RAISE NOTICE 'reel_chunks.embedding resized % → {embed_dim}', cur_dim;
-  END IF;
-END $$;
 
 CREATE INDEX IF NOT EXISTS reel_chunks_reel_idx ON reel_chunks(reel_id);
 
@@ -96,7 +75,6 @@ BEGIN
   END IF;
 END $$;
 
--- Phase 2: auto-generated knowledge pages
 CREATE TABLE IF NOT EXISTS knowledge_pages (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   topic TEXT UNIQUE NOT NULL,
@@ -129,8 +107,15 @@ ON CONFLICT DO NOTHING;
 """
 
 
+async def _init_conn(conn: asyncpg.Connection) -> None:
+    # JSONB columns round-trip as Python objects — no json.loads/dumps at call sites.
+    await conn.set_type_codec(
+        "jsonb", encoder=json.dumps, decoder=json.loads, schema="pg_catalog"
+    )
+
+
 async def create_pool() -> asyncpg.Pool:
-    return await asyncpg.create_pool(settings.database_url)
+    return await asyncpg.create_pool(settings.database_url, init=_init_conn)
 
 
 async def init_db(pool: asyncpg.Pool) -> None:

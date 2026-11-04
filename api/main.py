@@ -11,7 +11,7 @@ from slowapi.middleware import SlowAPIMiddleware
 from config import settings as _cfg
 from database import create_pool, init_db
 from rate_limit import limiter
-from routers import ingest, jobs, knowledge, reels, search, settings
+from routers import ingest, jobs, knowledge, reels, search
 
 logging.basicConfig(
     level=logging.INFO,
@@ -76,5 +76,4 @@ app.include_router(ingest.router)
 app.include_router(reels.router)
 app.include_router(search.router)
 app.include_router(jobs.router)
-app.include_router(settings.router)
 app.include_router(knowledge.router)

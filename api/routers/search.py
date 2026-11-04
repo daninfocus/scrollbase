@@ -1,10 +1,10 @@
-import json
 import logging
-from typing import Any, List
+from typing import List
 
 from fastapi import APIRouter, Query, Request
 
 from models import ReelResponse
+from routers.reels import build_reel, fetch_tags_batch
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["search"])
@@ -13,10 +13,12 @@ _KEYWORD_SQL = """
 SELECT DISTINCT r.*
 FROM reels r
 WHERE
-    r.title    ILIKE '%' || $1 || '%' OR
-    r.summary  ILIKE '%' || $1 || '%' OR
+    r.title      ILIKE '%' || $1 || '%' OR
+    r.summary    ILIKE '%' || $1 || '%' OR
+    r.caption    ILIKE '%' || $1 || '%' OR
+    r.author     ILIKE '%' || $1 || '%' OR
     r.transcript ILIKE '%' || $1 || '%' OR
-    r.ocr_text ILIKE '%' || $1 || '%' OR
+    r.ocr_text   ILIKE '%' || $1 || '%' OR
     EXISTS (
         SELECT 1 FROM reel_tags rt
         JOIN tags t ON t.id = rt.tag_id
@@ -25,25 +27,19 @@ WHERE
 LIMIT $2
 """
 
+# A reel ranks by its best-matching chunk.
 _SEMANTIC_SQL = """
 SELECT r.*
 FROM reels r
-JOIN reel_embeddings re ON r.id = re.reel_id
-ORDER BY re.embedding <-> $1::vector
+JOIN (
+    SELECT reel_id, MIN(embedding <=> $1::vector) AS distance
+    FROM reel_chunks
+    WHERE embedding IS NOT NULL
+    GROUP BY reel_id
+) best ON best.reel_id = r.id
+ORDER BY best.distance
 LIMIT $2
 """
-
-
-def _parse_jsonb(value: Any) -> Any:
-    return json.loads(value) if isinstance(value, str) else value
-
-
-async def _fetch_tags(conn, reel_id) -> List[str]:
-    rows = await conn.fetch(
-        "SELECT t.name FROM tags t JOIN reel_tags rt ON t.id = rt.tag_id WHERE rt.reel_id = $1",
-        reel_id,
-    )
-    return [r["name"] for r in rows]
 
 
 @router.get("/search", response_model=List[ReelResponse])
@@ -58,9 +54,8 @@ async def search(
 
     async with pool.acquire() as conn:
         # Keyword search — ILIKE, works in any language
-        rows = await conn.fetch(_KEYWORD_SQL, q, limit)
-        for row in rows:
-            seen[str(row["id"])] = dict(row)
+        for row in await conn.fetch(_KEYWORD_SQL, q, limit):
+            seen[row["id"]] = row
 
         # Semantic search — always runs alongside keyword results
         if semantic:
@@ -69,19 +64,12 @@ async def search(
 
                 embedding = await embed(q)
                 vec_str = "[" + ",".join(str(x) for x in embedding) + "]"
-                sem_rows = await conn.fetch(_SEMANTIC_SQL, vec_str, limit)
-                for row in sem_rows:
-                    rid = str(row["id"])
-                    if rid not in seen:
-                        seen[rid] = dict(row)
+                for row in await conn.fetch(_SEMANTIC_SQL, vec_str, limit):
+                    seen.setdefault(row["id"], row)
             except Exception as exc:
                 logger.error("Semantic search failed: %s", exc)
 
-        results = []
-        for reel_dict in list(seen.values())[:limit]:
-            tags = await _fetch_tags(conn, reel_dict["id"])
-            reel_dict["entities"] = _parse_jsonb(reel_dict.get("entities")) or []
-            reel_dict["recipe"] = _parse_jsonb(reel_dict.get("recipe"))
-            results.append(ReelResponse(**reel_dict, tags=tags))
+        rows = list(seen.values())[:limit]
+        tags_map = await fetch_tags_batch(conn, [r["id"] for r in rows])
 
-    return results
+    return [build_reel(r, tags_map.get(r["id"], [])) for r in rows]

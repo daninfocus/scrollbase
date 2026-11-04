@@ -71,3 +71,19 @@ async def get_duration(video_path: Path) -> int:
         return int(float(stdout.decode().strip()))
     except (ValueError, AttributeError):
         return 0
+
+
+async def has_audio(video_path: Path) -> bool:
+    """Instagram reels can be silent; ffmpeg audio extraction fails on those."""
+    cmd = [
+        "ffprobe", "-v", "error", "-select_streams", "a",
+        "-show_entries", "stream=index", "-of", "csv=p=0",
+        str(video_path),
+    ]
+    proc = await asyncio.create_subprocess_exec(
+        *cmd,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    stdout, _ = await proc.communicate()
+    return bool(stdout.strip())

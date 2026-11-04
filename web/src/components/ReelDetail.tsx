@@ -35,7 +35,7 @@ function entityLink(e: Entity): string {
   }
 }
 
-function RecipeCard({ recipe }: { recipe: Recipe }) {
+function RecipeCard({ recipe, stepsLabel = 'Method' }: { recipe: Recipe; stepsLabel?: string }) {
   return (
     <section className="bg-bg-dark border border-border rounded p-4 space-y-4">
       {recipe.name && (
@@ -69,7 +69,7 @@ function RecipeCard({ recipe }: { recipe: Recipe }) {
       )}
       {recipe.steps?.length > 0 && (
         <div>
-          <p className="text-[11px] font-medium text-ink-subtle uppercase tracking-wider mb-2">Method</p>
+          <p className="text-[11px] font-medium text-ink-subtle uppercase tracking-wider mb-2">{stepsLabel}</p>
           <ol className="space-y-2">
             {recipe.steps.map((step, i) => (
               <li key={i} className="flex items-start gap-3 text-sm text-ink-muted">
@@ -298,6 +298,9 @@ export function ReelDetail({
 
           {/* Recipe */}
           {reel.recipe && <RecipeCard recipe={reel.recipe} />}
+
+          {/* Step-by-step guide */}
+          {reel.guide && <RecipeCard recipe={{ ingredients: [], ...reel.guide }} stepsLabel="Steps" />}
 
           {/* Entities */}
           {reel.entities.length > 0 && (

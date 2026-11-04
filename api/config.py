@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
 from pydantic_settings import BaseSettings
 
 
@@ -14,8 +15,6 @@ class Settings(BaseSettings):
 
     # Storage
     data_dir: str = "/data"
-    instagram_cookies: str | None = None
-    tiktok_cookies: str | None = None  # path to Netscape cookies.txt for TikTok
 
     # ── Whisper (transcription) ────────────────────────────────────────────────
     # WHISPER_MODEL: tiny | base | small | medium | large-v3 | auto
@@ -36,15 +35,6 @@ class Settings(BaseSettings):
     # Higher quality option: all-mpnet-base-v2 (420 MB, 768-dim).
     embed_model: str = "all-MiniLM-L6-v2"
     embed_dim: int = 384   # must match the model above
-
-    # Phase 2: Twitter/X (optional — enables full thread scraping via twscrape)
-    # Preferred: paste cookie string from browser DevTools (Application → Cookies)
-    # Minimum required cookies: auth_token and ct0
-    # e.g. TWITTER_COOKIES=auth_token=abc123; ct0=xyz789
-    twitter_cookies: str = ""
-    # Alternative: username + password (less reliable, may trigger 2FA)
-    twitter_username: str = ""
-    twitter_password: str = ""
 
     # CORS — comma-separated list of allowed origins, or "*" to allow all.
     # Default is "*" which is fine for self-hosted deployments behind a local network.
@@ -67,3 +57,8 @@ def get_settings() -> Settings:
 
 
 settings = get_settings()
+
+
+def media_dir(reel_id) -> Path:
+    """Uploaded media for one post: thumb.jpg + 00.mp4, 01.jpg, … in carousel order."""
+    return Path(settings.data_dir) / "media" / str(reel_id)

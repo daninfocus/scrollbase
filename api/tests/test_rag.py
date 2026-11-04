@@ -87,7 +87,7 @@ async def test_ask_calls_anthropic_when_chunks_exist(mock_pool, mock_conn):
         "chunk_index": 0,
         "title": "Fitness Reel",
         "url": "https://example.com/reel",
-        "source_type": "reel",
+        "author": "chef",
         "similarity": 0.9,
     }
     mock_conn.fetch.return_value = [chunk_row]

@@ -23,8 +23,12 @@ PAGE_ID = uuid.UUID("33333333-3333-3333-3333-333333333333")
 def fake_reel(**overrides) -> dict:
     row = {
         "id": REEL_ID,
+        "shortcode": "abc123",
         "url": "https://www.instagram.com/reel/abc123/",
-        "source_type": "reel",
+        "media_type": "reel",
+        "author": None,
+        "caption": None,
+        "taken_at": None,
         "title": "Test Reel",
         "summary": "A test summary.",
         "transcript": None,
@@ -38,11 +42,8 @@ def fake_reel(**overrides) -> dict:
         "processed_at": None,
         "entities": None,
         "recipe": None,
+        "guide": None,
         "notes": None,
-        "metadata": None,
-        "author": None,
-        "published_at": None,
-        "word_count": None,
     }
     row.update(overrides)
     return row

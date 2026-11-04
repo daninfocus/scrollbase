@@ -8,7 +8,6 @@ Goodreads URL. No API key required.
 Limitation: DDG Instant Answers cover well-known entities reliably; obscure or
 very new items may return no preferred-domain link and are kept as-is.
 """
-import json
 import logging
 from uuid import UUID
 
@@ -119,8 +118,8 @@ async def enrich(reel_uuid: UUID, entities: list[dict], pool: asyncpg.Pool) -> N
 
     async with pool.acquire() as conn:
         await conn.execute(
-            "UPDATE reels SET entities = $2::jsonb WHERE id = $1",
+            "UPDATE reels SET entities = $2 WHERE id = $1",
             reel_uuid,
-            json.dumps(enriched),
+            enriched,
         )
     logger.info("Enrichment done for reel %s (%d entities)", reel_uuid, len(enriched))

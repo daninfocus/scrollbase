@@ -15,10 +15,6 @@ x-api-env: &api-env
   # ── Embeddings ────────────────────────────────────────────────────────────
   EMBED_MODEL: all-MiniLM-L6-v2
   EMBED_DIM: "384"
-  # ── Optional cookies ──────────────────────────────────────────────────────
-  INSTAGRAM_COOKIES: ""        # path inside container to Netscape cookies.txt
-  TIKTOK_COOKIES: ""
-  TWITTER_COOKIES: ""
 
 services:
   api:
@@ -56,17 +52,6 @@ services:
       - api
     restart: unless-stopped
 
-  bot:
-    image: ghcr.io/daninfocus/scrollbase-bot:latest
-    environment:
-      API_URL: http://api:3000
-      API_KEY: ""
-      TELEGRAM_BOT_TOKEN: ""   # leave blank to disable the bot
-      ALLOWED_USER_IDS: ""
-    depends_on:
-      - api
-    restart: unless-stopped
-
   db:
     image: pgvector/pgvector:pg16
     environment:
@@ -93,13 +78,11 @@ x-casaos:
     en_us: Turn saved videos and articles into a searchable AI knowledge base
   description:
     en_us: >-
-      Scrollbase is a self-hosted personal knowledge base for short-form videos,
-      articles, and social threads. Save anything — Instagram reels, TikToks,
-      YouTube videos, Twitter/X threads, Reddit posts, or web articles — and
-      Scrollbase will transcribe, OCR-scan, and categorise it automatically.
-      Then search your entire library semantically or ask natural-language
-      questions answered by Claude with citations. Includes a Telegram bot and
-      Chrome extension for one-click saving.
+      Scrollbase is a self-hosted personal knowledge base for your saved
+      Instagram reels and posts. The Chrome extension syncs your Saved list,
+      and Scrollbase transcribes, OCR-scans, and categorises every item.
+      Then search your library semantically or ask natural-language
+      questions answered by Claude with citations.
   developer: daninfocus
   author: daninfocus
   category: Productivity
@@ -113,8 +96,6 @@ x-casaos:
     before_install:
       en_us: >-
         Set ANTHROPIC_API_KEY to your Claude API key — this is the only required
-        setting. Set API_KEY to protect your instance with a password. The
-        Telegram bot only starts when TELEGRAM_BOT_TOKEN is provided; leave it
-        blank to disable it. On first start the worker downloads Whisper and
+        setting. Set API_KEY to protect your instance with a password. On first start the worker downloads Whisper and
         embedding models (~1 GB); allow a few minutes before the first video
         completes.
