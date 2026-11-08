@@ -1,6 +1,6 @@
 # Scrollbase
 
-[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
 
 > A self-hosted, open-source tool that turns saved videos, articles, and social threads into a searchable personal knowledge base.  
 > Clip anything from your browser, transcribe it with Whisper, categorise it with Claude, and ask questions about your entire library.
@@ -437,5 +437,4 @@ What's being worked on and what's planned next: [ROADMAP.md](ROADMAP.md).
 
 ## Licence
 
-AGPL-3.0 — see [LICENSE](LICENSE).  
-No additional restrictions apply. As sole copyright holder I also offer alternative commercial licences for anyone who cannot comply with AGPL-3.0 — contact [email protected].
+Apache 2.0 — see [LICENSE](LICENSE).
