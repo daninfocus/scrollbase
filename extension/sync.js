@@ -7,12 +7,11 @@
 // first page that's entirely already in the library.
 
 import { fetchSavedPage, toUpload } from './instagram.js';
-import { checkKnown, upload } from './backend.js';
+import { checkKnown, uploadPost } from './backend.js';
 
 const STATE_KEY = 'syncState'; // { cursor: string|null, fullSyncDone: bool }
 const MAX_RETRIES = 3;
 const MAX_CONSECUTIVE_FAILURES = 3;
-const EXT = { 'video/mp4': 'mp4', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -72,25 +71,6 @@ async function withRetry(fn) {
       await sleep(wait);
     }
   }
-}
-
-async function download(url) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`media download HTTP ${r.status}`);
-  return r.blob();
-}
-
-async function uploadPost(u) {
-  if (!u.thumbUrl) throw new Error('post has no cover image');
-  const form = new FormData();
-  form.append('meta', JSON.stringify(u.meta));
-  form.append('thumbnail', await download(u.thumbUrl), 'thumb.jpg');
-  for (const [i, f] of u.files.entries()) {
-    const blob = await download(f.url);
-    const ext = EXT[blob.type] || (f.kind === 'video' ? 'mp4' : 'jpg');
-    form.append('files', blob, `${String(i).padStart(2, '0')}.${ext}`);
-  }
-  return upload(form);
 }
 
 async function sync() {

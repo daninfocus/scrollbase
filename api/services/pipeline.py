@@ -1,5 +1,5 @@
 """
-Processing pipeline for one uploaded Instagram post.
+Processing pipeline for one uploaded Instagram post or saved web page.
 
 Media arrives already on disk (see routers/ingest.py), so the steps are:
   OCR (video frames + images) → transcribe videos → categorise → chunk/embed → clean up.
@@ -21,6 +21,7 @@ from services import categoriser, chunker, enricher, extractor, ocr, transcriber
 logger = logging.getLogger(__name__)
 
 _IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
+_TEXT_ONLY_TYPES = {"article", "quote"}  # from POST /ingest/page
 
 
 async def _set_job_status(
@@ -79,6 +80,8 @@ async def _process(reel_uuid: uuid.UUID, job_id: str, pool: asyncpg.Pool) -> Non
 
     # ── 1. OCR ────────────────────────────────────────────────────────────────
     ocr_text = reel["ocr_text"]
+    if ocr_text is None and reel["media_type"] in _TEXT_ONLY_TYPES:
+        ocr_text = ""  # saved web pages arrive as text, with no media to read
     if ocr_text is None:
         if not files:
             raise RuntimeError(f"No media on disk for {reel['shortcode']} — re-sync to upload it again")

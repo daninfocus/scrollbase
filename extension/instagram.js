@@ -34,6 +34,45 @@ export async function fetchSavedPage(tabId, maxId) {
   };
 }
 
+// A shortcode is the post's numeric media id in base64 (URL alphabet). Private
+// posts append extra characters after the first 11, which aren't part of the id.
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+export function shortcodeToId(code) {
+  let id = 0n;
+  for (const ch of code.slice(0, 11)) {
+    const i = B64.indexOf(ch);
+    if (i < 0) throw new Error(`Invalid shortcode: ${code}`);
+    id = id * 64n + BigInt(i);
+  }
+  return id.toString();
+}
+
+async function fetchMediaInTab(mediaId) {
+  const r = await fetch(`/api/v1/media/${mediaId}/info/`, {
+    credentials: 'include',
+    headers: { 'X-IG-App-ID': '936619743392459', 'X-Requested-With': 'XMLHttpRequest' },
+  });
+  const text = await r.text();
+  try { return { status: r.status, json: JSON.parse(text) }; }
+  catch { return { status: r.status, json: null }; }
+}
+
+// One post by shortcode, in the same shape as a saved-feed item.
+export async function fetchMedia(tabId, shortcode) {
+  const [res] = await chrome.scripting.executeScript({
+    target: { tabId },
+    func: fetchMediaInTab,
+    args: [shortcodeToId(shortcode)],
+  });
+  const { status, json } = res.result;
+  if (status === 401 || status === 403 || json?.message === 'login_required') {
+    throw new Error('Not logged in to Instagram in this browser');
+  }
+  const item = json?.items?.[0];
+  if (status !== 200 || !item) throw new Error(`Instagram returned HTTP ${status}`);
+  return item;
+}
+
 // Smallest video that keeps on-screen text readable for OCR. The top version
 // can be ~30 MB per reel; ~640px wide is usually a few MB.
 export function pickVideo(versions, minWidth = 640) {

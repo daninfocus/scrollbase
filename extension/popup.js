@@ -7,6 +7,19 @@ function show(text, cls = 'muted') {
   $('msg').className = cls;
 }
 
+// Opening the popup outlines what's on screen in the active tab and shows the
+// save card there (highlight.js). The card lives in the page because the popup
+// closes as soon as the user clicks the page.
+(async () => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  try {
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['highlight.js'] });
+    $('page-msg').textContent = 'Save card shown on the page ↙';
+  } catch {
+    $('page-msg').textContent = 'This page can’t be saved (browser or store page).';
+  }
+})();
+
 getSettings().then(s => {
   $('url').value = s.url;
   $('key').value = s.apiKey;

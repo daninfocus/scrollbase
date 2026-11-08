@@ -1,7 +1,7 @@
 // Run: node --test extension/instagram.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickVideo, pickThumb, toUpload } from './instagram.js';
+import { pickVideo, pickThumb, toUpload, shortcodeToId } from './instagram.js';
 
 const v = (width, url) => ({ width, height: width * 1.78, url });
 const img = (width, url) => ({ width, height: width, url });
@@ -53,4 +53,15 @@ test('toUpload handles posts without a caption', () => {
 
 test('toUpload skips unknown media types instead of uploading garbage', () => {
   assert.equal(toUpload({ ...reel, media_type: 99 }), null);
+});
+
+test('shortcodeToId decodes base64 positionally so the single-post lookup hits the right media', () => {
+  // A wrong id fetches someone else's post (or nothing) when saving what's on screen.
+  assert.equal(shortcodeToId('B'), '1');
+  assert.equal(shortcodeToId('BA'), '64');
+  assert.equal(shortcodeToId('_'), '63');
+});
+
+test('shortcodeToId ignores the suffix private posts add after 11 characters', () => {
+  assert.equal(shortcodeToId('ABCDEFGHIJKxyz'), shortcodeToId('ABCDEFGHIJK'));
 });

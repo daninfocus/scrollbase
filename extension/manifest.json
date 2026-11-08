@@ -2,17 +2,36 @@
   "manifest_version": 3,
   "name": "Scrollbase",
   "version": "3.0.0",
-  "description": "Sync your saved Instagram posts to your Scrollbase library",
+  "description": "Save what's on screen — Instagram posts, articles or a highlighted passage — and sync your saved Instagram posts to Scrollbase",
   "minimum_chrome_version": "116",
-  "permissions": ["scripting", "storage"],
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
   "host_permissions": [
     "https://www.instagram.com/*",
     "https://*.cdninstagram.com/*",
     "https://*.fbcdn.net/*"
   ],
-  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
   "action": {
     "default_popup": "popup.html",
     "default_title": "Scrollbase"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+S"
+      },
+      "description": "Save what's on screen"
+    }
   }
 }

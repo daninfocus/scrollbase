@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Any, List, Literal, Optional
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class IngestMeta(BaseModel):
@@ -12,6 +12,16 @@ class IngestMeta(BaseModel):
     author: Optional[str] = None
     caption: Optional[str] = None
     taken_at: Optional[int] = None  # unix seconds
+    note: Optional[str] = Field(None, max_length=5000)  # typed by the user in the save card
+
+
+class PageIngest(BaseModel):
+    """A web page (or a passage of one) the user saved from the extension's highlight card."""
+    kind: Literal["article", "quote"]  # article = the page's main content; quote = a selected passage
+    url: str = Field(..., max_length=2048)
+    title: Optional[str] = Field(None, max_length=500)
+    text: str = Field(..., min_length=1, max_length=100_000)
+    note: Optional[str] = Field(None, max_length=5000)
 
 
 class IngestResponse(BaseModel):

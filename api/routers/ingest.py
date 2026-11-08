@@ -6,7 +6,10 @@ downloads the media itself and uploads it here — the backend never contacts
 Instagram. Flow per sync page:
   1. POST /ingest/known  → which shortcodes are already in the library
   2. POST /ingest        → one multipart upload per new post
+
+Web pages saved from the highlight card go to POST /ingest/page as text only.
 """
+import hashlib
 import logging
 import re
 import shutil
@@ -19,7 +22,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from pydantic import ValidationError
 
 from config import media_dir
-from models import IngestMeta, IngestResponse, KnownRequest, KnownResponse
+from models import IngestMeta, IngestResponse, KnownRequest, KnownResponse, PageIngest
 from rate_limit import limiter
 
 logger = logging.getLogger(__name__)
@@ -80,11 +83,12 @@ async def ingest(
     async with pool.acquire() as conn:
         async with conn.transaction():
             inserted = await conn.fetchval(
-                """INSERT INTO reels (id, shortcode, url, media_type, author, caption, taken_at, thumbnail_path)
-                   VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                """INSERT INTO reels (id, shortcode, url, media_type, author, caption, taken_at, thumbnail_path, notes)
+                   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
                    ON CONFLICT (shortcode) DO NOTHING
                    RETURNING id""",
                 reel_id, m.shortcode, url, m.media_type, m.author, m.caption, taken_at, str(thumb_path),
+                m.note or None,
             )
             if inserted is None:
                 shutil.rmtree(out_dir, ignore_errors=True)
@@ -94,4 +98,39 @@ async def ingest(
             )
 
     logger.info("Ingested %s (%s, %d file(s))", m.shortcode, m.media_type, len(files))
+    return IngestResponse(job_id=job_id, reel_id=reel_id)
+
+
+def page_key(kind: str, url: str, text: str) -> str:
+    """Stands in for the shortcode so the UNIQUE constraint dedupes pages too.
+    An article is one item per URL; quotes from the same page are distinct items."""
+    basis = url if kind == "article" else f"{url}\n{text.strip()}"
+    return f"{kind}_{hashlib.sha256(basis.encode()).hexdigest()[:24]}"
+
+
+@router.post("/ingest/page", response_model=IngestResponse, status_code=202)
+@limiter.limit("120/minute")
+async def ingest_page(request: Request, body: PageIngest):
+    if not body.url.startswith(("http://", "https://")):
+        raise HTTPException(422, "url must be http(s)")
+    # The pipeline categorises and embeds the caption, so the title goes in with the text.
+    caption = "\n\n".join(t.strip() for t in (body.title, body.text) if t and t.strip())
+
+    pool = request.app.state.db
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            reel_id = await conn.fetchval(
+                """INSERT INTO reels (shortcode, url, media_type, caption, notes)
+                   VALUES ($1, $2, $3, $4, $5)
+                   ON CONFLICT (shortcode) DO NOTHING
+                   RETURNING id""",
+                page_key(body.kind, body.url, body.text), body.url, body.kind, caption, body.note or None,
+            )
+            if reel_id is None:
+                raise HTTPException(409, "Already in library")
+            job_id = await conn.fetchval(
+                "INSERT INTO jobs (reel_id) VALUES ($1) RETURNING id", reel_id
+            )
+
+    logger.info("Ingested %s %s", body.kind, body.url)
     return IngestResponse(job_id=job_id, reel_id=reel_id)

@@ -94,3 +94,14 @@ async def test_guide_from_categoriser_is_saved(tmp_path, mock_pool, mock_conn):
 
     update = next(c for c in mock_conn.execute.call_args_list if "guide = $8" in c.args[0])
     assert update.args[8] == guide
+
+
+async def test_saved_page_without_media_is_processed(tmp_path, mock_pool, mock_conn):
+    """Pages from POST /ingest/page have no media folder; that's expected, not a failed upload."""
+    mock_conn.fetchrow.return_value = fake_reel(media_type="article", title=None, ocr_text=None, transcript=None, caption="text")
+
+    m = await _run(tmp_path, mock_pool)
+
+    m["ocr"].assert_not_called()
+    m["categorise"].assert_awaited_once()
+    m["chunk"].assert_awaited_once()

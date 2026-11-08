@@ -234,6 +234,54 @@ async def test_ingest_rejects_non_media_file(client):
     assert resp.status_code == 422
 
 
+async def test_ingest_stores_note_from_save_card(client, mock_conn, tmp_path):
+    """The note is what the user typed when saving; dropping it loses their only input."""
+    mock_conn.fetchval.side_effect = ["inserted", JOB_ID]
+
+    with patch("config.settings.data_dir", str(tmp_path)):
+        await client.post("/ingest", **_upload({**_META, "note": "try this sauce"}))
+
+    insert_args = mock_conn.fetchval.call_args_list[0].args
+    assert insert_args[-1] == "try this sauce"
+
+
+# ── POST /ingest/page ─────────────────────────────────────────────────────────
+
+_PAGE = {"kind": "article", "url": "https://blog.example/post", "title": "Indexes", "text": "B-trees...", "note": "read later"}
+
+
+async def test_page_ingest_queues_text_only_item(client, mock_conn):
+    """Pages carry no media: title + text must reach the caption the pipeline categorises and embeds."""
+    mock_conn.fetchval.side_effect = [REEL_ID, JOB_ID]
+
+    resp = await client.post("/ingest/page", json=_PAGE)
+
+    assert resp.status_code == 202
+    _, key, url, kind, caption, note = mock_conn.fetchval.call_args_list[0].args
+    assert (url, kind, caption, note) == (_PAGE["url"], "article", "Indexes\n\nB-trees...", "read later")
+
+
+async def test_page_ingest_duplicate_returns_409(client, mock_conn):
+    mock_conn.fetchval.side_effect = [None]
+    resp = await client.post("/ingest/page", json=_PAGE)
+    assert resp.status_code == 409
+
+
+async def test_page_ingest_rejects_non_http_url(client):
+    """The library links back to the saved URL; a javascript: URL there would be clickable."""
+    resp = await client.post("/ingest/page", json={**_PAGE, "url": "javascript:alert(1)"})
+    assert resp.status_code == 422
+
+
+def test_page_key_dedupes_articles_by_url_but_keeps_distinct_quotes():
+    """Re-saving an article must 409, but two passages from one page are two items."""
+    from routers.ingest import page_key
+    url = "https://blog.example/post"
+    assert page_key("article", url, "a") == page_key("article", url, "b")
+    assert page_key("quote", url, "a") != page_key("quote", url, "b")
+    assert page_key("article", url, "a") != page_key("quote", url, "a")
+
+
 # ── POST /ingest/known ────────────────────────────────────────────────────────
 
 async def test_known_returns_existing_shortcodes(client, mock_conn):
